@@ -11,3 +11,21 @@ body:has(.wr22-back) .wr22{padding-top:62px}.wr22-toast{position:fixed;z-index:4
 .wr22-head-actions{display:flex;align-items:center;gap:8px}.wr22-service-btn{border:1px solid rgba(128,147,169,.28)!important;background:rgba(255,255,255,.045)!important;color:#c9d4df!important;border-radius:999px!important;padding:7px 11px!important;font-size:10px!important;font-weight:800!important}
 .wr22-service-list{display:grid;gap:7px;margin:14px 0 18px;max-height:260px;overflow:auto}.wr22-service-list article{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 12px;border:1px solid rgba(128,147,169,.2);border-radius:12px;background:rgba(255,255,255,.025)}.wr22-service-list article>div:first-child{display:grid;gap:2px;min-width:0}.wr22-service-list small{font-size:8px;letter-spacing:.08em;color:#8291a3}.wr22-service-list span{font-size:10px;color:#8999aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}.wr22-service-list article>div:last-child{text-align:right;white-space:nowrap}.wr22-service-list button{display:block;margin:5px 0 0 auto;font-size:9px}.wr22-service-create{padding-top:15px;border-top:1px solid rgba(128,147,169,.18)}.wr22-service-create h4{margin:0 0 10px}.wr22-service-create textarea{min-height:72px;resize:vertical}
 @media(max-width:700px){.wr22-service-list article{align-items:flex-start}.wr22-service-list span{max-width:55vw}.wr22-head-actions{gap:5px}.wr22-service-btn{padding:6px 9px!important}}
+
+
+/* Unified receiving workspace: one record, consistent tabs, one next action. */
+.wr22-unified .wr22-head{padding:16px;border-radius:18px}
+.wr22-unified .wr22-summary{margin-top:12px}
+.wr22-unified .wr22-tabs{display:flex;gap:4px;overflow-x:auto;position:sticky;top:0;z-index:3;padding:6px 0;scrollbar-width:thin;background:var(--bg,#0b111b)}
+.wr22-unified .wr22-tabs button{min-height:40px;white-space:nowrap;flex:0 0 auto;border-radius:10px;padding:8px 14px}
+.wr22-unified .wr22-tabs button.active{background:#245aa6;color:#fff}
+.wr22-unified .wr22-panel{border-radius:18px;padding:16px}
+.wr22-unified .wr22-readiness{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:14px 0}
+.wr22-unified .wr22-recordgrid{grid-template-columns:minmax(0,1fr);gap:12px}
+.wr22-unified .wr22-arrival-details{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px;font-size:12px;color:#9caec2}
+.wr22-unified .wr22-arrival-details b{display:block;color:#e9f0f9;margin-top:4px;overflow-wrap:anywhere}
+.wr22-unified .wr22-exception-heading{margin-top:24px;padding-top:15px;border-top:1px solid #25384b}
+.wr22-unified .wr22-command{margin:12px 0}
+.wr22-unified .wr22-task{padding:12px 0;border:none}
+.wr22-unified .wr22-tabs button:focus-visible,.wr22-unified button:focus-visible{outline:2px solid #8cbaff;outline-offset:2px}
+@media(max-width:700px){.wr22-unified{padding:8px 10px}.wr22-unified .wr22-head,.wr22-unified .wr22-panel{padding:12px}.wr22-unified .wr22-tabs{margin:0 -2px}.wr22-unified .wr22-tabs button{min-height:44px;padding:8px 12px}.wr22-unified .wr22-arrival-details{grid-template-columns:repeat(2,minmax(0,1fr))}.wr22-unified .wr22-between{flex-wrap:wrap}.wr22-unified .wr22-command button{min-height:42px}.wr22-unified .wr22-partygrid{grid-template-columns:1fr}}
