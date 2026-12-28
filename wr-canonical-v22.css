@@ -250,3 +250,15 @@ body:has(.wr22-back) .wr22{padding-top:62px}.wr22-toast{position:fixed;z-index:4
 @media(max-width:700px){.wrx-packing-head .wrx-packing-tools{grid-template-columns:1fr 1fr!important}.wrx-packing-tools [data-import-cargo],.wrx-packing-tools [data-build-cargo]{justify-content:center}}
 .wr22-arrivalgrid:has(#nr-import){grid-template-columns:repeat(3,minmax(0,1fr))}.wr22-arrivalgrid #nr-import svg{width:28px;height:28px}
 @media(max-width:600px){.wr22-arrivalgrid:has(#nr-import){grid-template-columns:repeat(2,minmax(0,1fr))}.wr22-arrivalgrid #nr-import{grid-column:1/-1}}
+
+/* One identity selector; classification stays with the selected product. */
+.wrx-product-picker{min-width:0;gap:8px}
+.wrx-product-picker .wrx-picker-row{justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.wrx-product-picker .wrx-picker-row button,.wrx-selected-product button{font-size:12px;padding:7px 10px;color:#9bc8ff;border:1px solid #35516c;background:#152d42;border-radius:8px}
+.wrx-product-results{background:#091825;border:1px solid #31526d;border-radius:10px;max-height:210px;overflow:auto;min-width:0}
+.wrx-product-results[hidden],.wrx-product-defaults[hidden]{display:none!important}
+.wrx-product-results>button{display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid #233b51;background:transparent;color:#e6f0fd;border-radius:0;white-space:normal;overflow-wrap:anywhere}
+.wrx-product-results>button:hover{background:#183b5b}.wrx-product-results b,.wrx-product-results small{display:block;text-align:left}.wrx-product-results small,.wrx-product-hint{color:#92a9bf;font-size:11px;line-height:1.4}.wrx-product-results>small{display:block;padding:12px}
+.wrx-selected-product{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #35628b;background:#102c46;border-radius:11px;padding:12px;min-width:0}
+.wrx-selected-product>div{min-width:0}.wrx-selected-product small,.wrx-selected-product b,.wrx-selected-product span{display:block;overflow-wrap:anywhere}.wrx-selected-product small{color:#7ab5ff;font-size:10px;letter-spacing:.06em}.wrx-selected-product b{color:#e3efff;font-size:15px;margin:4px 0}.wrx-selected-product span{color:#a0bbd4;font-size:12px}.wrx-selected-product button{flex:none}
+.wrx-product-defaults{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.45;color:#c6d9ec;padding:10px 0}.wrx-product-defaults input{width:17px;height:17px;flex:none;accent-color:#388bf0;margin:2px 0}.wrx-product-defaults small{display:block;color:#819ab3;font-size:11px}
