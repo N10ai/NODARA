@@ -1,13 +1,13 @@
 import {supabase} from './supabase-client.js';
-import {IMPORT_FIELDS,IMPORT_LIMIT,autoMap,parseDelimited,sheetAt,normalizeRows,templateHeaders} from './wr-import-model.js?v=20261228-product2';
-import {openExcel} from './wr-import-xlsx.js?v=20261228-product2';
+import {IMPORT_FIELDS,IMPORT_LIMIT,autoMap,parseDelimited,sheetAt,normalizeRows,templateHeaders} from './wr-import-model.js?v=20261228-stockcore1';
+import {openExcel} from './wr-import-xlsx.js?v=20261228-stockcore1';
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>Number(n||0).toLocaleString(undefined,{maximumFractionDigits:6});
 const checked=r=>{if(r?.error)throw r.error;return r?.data};
 const groups=[...new Set(IMPORT_FIELDS.map(x=>x.group))];
 const label=k=>IMPORT_FIELDS.find(x=>x.key===k)?.label||k;
-const style=()=>{if(document.querySelector('link[data-wr-import-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='./wr-import.css?v=20261228-product2';l.dataset.wrImportCss='1';document.head.append(l)};
+const style=()=>{if(document.querySelector('link[data-wr-import-css]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href='./wr-import.css?v=20261228-stockcore1';l.dataset.wrImportCss='1';document.head.append(l)};
 const totalText=m=>[...m].map(([k,v])=>num(v)+' '+k).join(' · ')||'—';
 const fileText=async f=>{const buf=await f.arrayBuffer();const bytes=new Uint8Array(buf);if(bytes[0]===255&&bytes[1]===254)return new TextDecoder('utf-16le').decode(buf);if(bytes[0]===254&&bytes[1]===255)return new TextDecoder('utf-16be').decode(buf);return new TextDecoder('utf-8',{fatal:true}).decode(buf)};
 function downloadTemplate(){const blob=new Blob([templateHeaders.join(',')+'\r\n'],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NODARA-cargo-import-template.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}

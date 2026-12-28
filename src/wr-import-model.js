@@ -56,11 +56,32 @@ export const IMPORT_FIELDS=[
  field('packing_group','Packing group',['pg','packing group'],'DG / Hazmat'),
  field('emergency_phone','Emergency contact',['emergency phone','emergency telephone'],'DG / Hazmat'),
  field('dg_notes','DG notes',['hazmat notes','dangerous goods notes'],'DG / Hazmat'),
+ field('manufactured_on','Manufacturing date',['manufactured on','manufacture date','mfg date','production date'],'Lot & stock'),
+ field('expires_on','Expiration date',['expires on','expiry','expiry date','expiration','use by','best before'],'Lot & stock'),
+ field('supplier_lot','Supplier lot',['supplier batch','manufacturer lot'],'Lot & stock'),
+ field('condition','Condition',['quality condition','cargo condition'],'Lot & stock'),
+ field('storage_instructions','Storage instructions',['handling instructions','storage instructions'],'Lot & stock'),
+ field('temperature_min','Minimum temperature',['min temp'],'Lot & stock'),
+ field('temperature_max','Maximum temperature',['max temp'],'Lot & stock'),
+ field('temperature_unit','Temperature unit',['temp unit'],'Lot & stock'),
+ field('inventory_reference','Customer inventory reference',['inventory ref'],'Lot & stock'),
+ field('regime','Cargo control regime',['regulatory regime','customs regime','control regime'],'FTZ / Bonded'),
+ field('bond_entry','Bonded warehouse entry',['bond entry','bonded entry','warehouse entry'],'FTZ / Bonded'),
+ field('admission_line','Admission / entry line',['admission line','entry line'],'FTZ / Bonded'),
+ field('inbond_type','In-bond type',['in bond type','inbond type'],'FTZ / Bonded'),
+ field('origin_port','Origin port',['port of origin','origin port code'],'FTZ / Bonded'),
+ field('destination_port','Destination port',['port of destination','destination port code'],'FTZ / Bonded'),
+ field('bond_carrier','Bonded carrier reference',['bond carrier','bonded carrier'],'FTZ / Bonded'),
+ field('control_reference','Authorization / permit reference',['permit reference','authorization reference'],'FTZ / Bonded'),
+ field('control_due_on','Control follow-up date',['control due date','follow up date'],'FTZ / Bonded'),
+ field('customs_value','Customs value',['customs valuation'],'FTZ / Bonded'),
+ field('customs_currency','Customs value currency',['customs currency'],'FTZ / Bonded'),
+ field('control_notes','Control notes',['regulatory notes','bonded notes'],'FTZ / Bonded'),
  field('notes','Cargo notes',['notes','remarks','comments','cargo note'],'Cargo')
 ];
 const norm=s=>String(s??'').trim().toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const alias=new Map();for(const f of IMPORT_FIELDS)for(const a of [f.key,f.label,...f.aliases]){const n=norm(a);if(!alias.has(n))alias.set(n,f.key)}
-for(const [group,keys] of Object.entries({commercial:['po','so','invoice','currency','value_basis'],customs:['hts','origin','manufacturer','entry','inbond','admission','zone_status','customs_notes'],export:['schedule_b','itn','eccn','license','export_notes'],hazmat:['un','shipping_name','packing_group','emergency_phone','dg_notes'],notes:['text']}))for(const k of keys)alias.set(norm(group+' '+k),group==='notes'?'notes':k);
+for(const [group,keys] of Object.entries({commercial:['po','so','invoice','currency','value_basis'],customs:['hts','origin','manufacturer','entry','inbond','admission','zone_status','customs_notes'],export:['schedule_b','itn','eccn','license','export_notes'],hazmat:['un','shipping_name','packing_group','emergency_phone','dg_notes'],stock:['manufactured_on','expires_on','supplier_lot','condition','storage_instructions','temperature_min','temperature_max','temperature_unit','inventory_reference'],regulatory:['regime','bond_entry','admission_line','inbond_type','origin_port','destination_port','bond_carrier','control_reference','control_due_on','customs_value','customs_currency','control_notes'],notes:['text']}))for(const k of keys)alias.set(norm(group+' '+k),group==='notes'?'notes':k);
 alias.set('commercial value','declared_value');alias.set('hazmat class','hazard_class');
 export function autoMap(headers){const used=new Set();return headers.map(h=>{const k=alias.get(norm(h))||'';if(!k||used.has(k))return '';used.add(k);return k})}
 export function parseDelimited(text,delimiter=null){
@@ -101,8 +122,14 @@ export function normalizeRows(sheet,mapping,{numberFormat='dot',hierarchy='auto'
   const rawType=upper(v.package_type),type=aliases[rawType]||rawType||'PIECE';if(!available[type])issue(line,'Unknown package type “'+type+'”. Map a configured package type.');
   let role=upper(v.role);if(['PACKAGING ONLY','PACKAGE','CONTAINER','PACK'].includes(role))role='PACKAGING';if(['STOCK','ITEM','INVENTORY CONTROL','INVENTORY CONTROLLED'].includes(role))role='INVENTORY';if(role==='UNSPECIFIED'){role='';warnings.push({line,message:'Unspecified inventory role will be inferred from the packing structure.'})}if(role&&!['PACKAGING','INVENTORY'].includes(role))issue(line,'Inventory role must be Packaging or Inventory.');
   const rawUnit=upper(v.uom),uom=unitAlias[rawUnit]||rawUnit||available[type]||'EA';if(!/^[A-Z0-9][A-Z0-9 ._/-]{0,29}$/.test(uom))issue(line,'Invalid unit of measure.');
+  for(const k of ['manufactured_on','expires_on','control_due_on'])if(v[k]){const d=new Date(v[k]+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(v[k])||!Number.isFinite(+d)||d.toISOString().slice(0,10)!==v[k])issue(line,k.replaceAll('_',' ')+' must use YYYY-MM-DD.')}
+  if(v.manufactured_on&&v.expires_on&&v.expires_on<v.manufactured_on)issue(line,'Expiration date precedes manufacturing date.');
+  if(v.regime){v.regime=upper(v.regime).replace(/[ -]+/g,'_');if(!['UNSPECIFIED','DOMESTIC','FTZ','BONDED','IN_BOND','CUSTOMS_HOLD','REGULATORY_REVIEW'].includes(v.regime))issue(line,'Select a valid cargo control regime (DOMESTIC, FTZ, BONDED, IN_BOND, CUSTOMS_HOLD or REGULATORY_REVIEW).')}
+  if(v.condition){v.condition=upper(v.condition).replace(/[ -]+/g,'_');if(!['GOOD','DAMAGED','QUARANTINE','QC_HOLD'].includes(v.condition))issue(line,'Condition must be GOOD, DAMAGED, QUARANTINE or QC_HOLD.')}
+  if(v.temperature_unit){v.temperature_unit=upper(v.temperature_unit).replace('°','');if(!['C','F'].includes(v.temperature_unit))issue(line,'Temperature unit must be C or F.')}
+  if(v.customs_value){const n=num(v.customs_value,numberFormat);if(!Number.isFinite(n)||n<0||n>1e12)issue(line,'Customs value must be a valid nonnegative amount.');else v.customs_value=String(n)}
   const details={};const put=(g,k,value)=>{if(value!==undefined&&value!==null&&value!==''){(details[g]??={})[k]=value;max(value,2000,line,k)}};
-  for(const [g,keys] of Object.entries({commercial:['po','so','invoice','currency'],customs:['hts','origin','manufacturer','entry','inbond','admission','zone_status','customs_notes'],export:['schedule_b','itn','eccn','license','export_notes'],hazmat:['un','shipping_name','packing_group','emergency_phone','dg_notes']}))for(const k of keys)put(g,k,v[k]);
+  for(const [g,keys] of Object.entries({commercial:['po','so','invoice','currency'],customs:['hts','origin','manufacturer','entry','inbond','admission','zone_status','customs_notes'],export:['schedule_b','itn','eccn','license','export_notes'],hazmat:['un','shipping_name','packing_group','emergency_phone','dg_notes'],stock:['manufactured_on','expires_on','supplier_lot','condition','storage_instructions','temperature_min','temperature_max','temperature_unit','inventory_reference'],regulatory:['regime','bond_entry','admission_line','inbond_type','origin_port','destination_port','bond_carrier','control_reference','control_due_on','customs_value','customs_currency','control_notes']}))for(const k of keys)put(g,k,v[k]);
   put('hazmat','class',v.hazard_class);put('notes','text',v.notes);
   if([v.unit_value,v.line_value,v.declared_value].filter(Boolean).length>1)issue(line,'Provide only one declared value column.');
   let basis=v.line_value?'line':'unit';if(v.declared_value){const b=norm(v.value_basis);if(['line','line total','total','total for line'].includes(b))basis='line';else if(['unit','per unit','each','unit value'].includes(b))basis='unit';else issue(line,'Declared value requires an explicit value basis (line or unit), or map it to the unit/line value field.')}
