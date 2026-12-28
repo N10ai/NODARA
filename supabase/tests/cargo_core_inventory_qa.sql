@@ -1,6 +1,6 @@
 begin;
 do $qa$
-declare o uuid;a uuid;cust uuid;other_cust uuid;loc uuid:=gen_random_uuid();loc2 uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();held uuid:=gen_random_uuid();bonded uuid:=gen_random_uuid();k text:='QA-'||substr(gen_random_uuid()::text,1,8);r jsonb;cr uuid;new_id uuid;new_repack uuid;blocked boolean;
+declare o uuid;a uuid;cust uuid;other_cust uuid;loc uuid:=gen_random_uuid();loc2 uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();held uuid:=gen_random_uuid();bonded uuid:=gen_random_uuid();k text:='QA-'||substr(gen_random_uuid()::text,1,8);r jsonb;j3 uuid:=gen_random_uuid();w3 uuid:=gen_random_uuid();one uuid:=gen_random_uuid();cr uuid;new_id uuid;new_repack uuid;blocked boolean;
 begin
  select m.organization_id,m.user_id,e.id into o,a,cust from public.organization_members m join public.entities e on e.organization_id=m.organization_id order by m.created_at limit 1;
  select id into other_cust from public.entities where organization_id=o and id<>cust limit 1;
@@ -55,7 +55,15 @@ begin
  perform public.move_cargo_location_atomic(p1,loc2,'MOVE','INVENTORY',null,'QA move');
  if (select location_id from public.nodara_inventory_positions(o,cust,prod,null,c1)) is distinct from loc2 or (select sum(quantity_base) from public.inventory_balances where organization_id=o and inventory_item_id=prod and warehouse_location_id=loc2) is distinct from 127::numeric then raise exception 'Location move failed balance reconciliation';end if;
  blocked:=false;begin perform public.move_cargo_location_atomic(p2,loc2,'MOVE','INVENTORY',null,'QA blocked');exception when others then blocked:=true;end;if not blocked then raise exception 'Regulated mixed handling unit move should block';end if;
+ insert into public.jobs(id,organization_id,job_number,customer_id) values(j3,o,k||'-3',cust);
+ insert into public.warehouse_receipts(id,organization_id,job_id,receipt_number,received_at) values(w3,o,j3,k||'-3',now());
+ insert into public.warehouse_receipt_parties(organization_id,warehouse_receipt_id,role,display_name) values(o,w3,'shipper','QA'),(o,w3,'consignee','QA');
+ insert into public.cargo_units(id,organization_id,job_id,description,package_type,quantity,uom,status,processing_status,warehouse_location_id,metadata) values(one,o,j3,'QA one-time','PIECE',5,'EA','received','processed',loc2,'{"inventory_control_level":"INVENTORY","editor_draft":false}');
+ perform public.nodara_complete_receiving(w3,null);
+ if not exists(select 1 from public.cargo_events where transaction_id=w3 and event_type='INVENTORY_RECEIVED') then raise exception 'One-time stock must post a receipt event';end if;
+ r:=public.nodara_wr_delete_checked(w3,null,null);
+ if not exists(select 1 from jsonb_array_elements_text(r->'blockers') b where b like '%Posted inventory%') then raise exception 'One-time posted receipt deletion was not blocked';end if;
  execute 'reset role';
 end $qa$;
 rollback;
-select 'PASS: receipt posting and retry, hierarchy, owner/UOM, holds, bonded separation, FIFO, FEFO, allocation and release audit, split/repack lineage, regulated adjustment guards, atomic location reconciliation (rolled back)' as result;
+select 'PASS: receipt posting and retry, hierarchy, owner/UOM, holds, bonded separation, FIFO, FEFO, allocation and release audit, split/repack lineage, regulated adjustment guards, atomic location reconciliation, one-time receipt deletion guard (rolled back)' as result;
