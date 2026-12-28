@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{
+ const model=await import('data:text/javascript;base64,'+fs.readFileSync(path.join(__dirname,'../src/wr-import-model.js')).toString('base64'));
+ const {autoMap,parseDelimited,sheetAt,normalizeRows}=model;
+ const check=(source,opts={})=>{const sheet=sheetAt(parseDelimited(source));return normalizeRows(sheet,autoMap(sheet.headers),opts)};
+ const p=check('Pallet ID\tBox ID\tSKU\tQty\tUOM\tHTS code\tPO\tUnit value\tCurrency\nP1\tB01\t00123\t25\tEA\t851713\tPO-1\t2.5\tUSD\nP1\tB01\t00456\t10\tEA\t851714\tPO-2\t3\tUSD\nP1\tB02\t00123\t25\tEA\t851713\tPO-1\t2.5\tUSD\nP2\tB01\t00123\t25\tEA\t851713\tPO-1\t2.5\tUSD');
+ assert.deepEqual(p.errors,[]);assert.equal(p.rows.length,9);assert.equal(p.packages.get('PALLET'),2);assert.equal(p.packages.get('BOX'),3);assert.equal(p.stock.get('EA'),85);assert.equal(p.rows.find(x=>x.sku==='00123').details.customs.hts,'851713');assert.equal(p.rows.find(x=>x.sku==='00123').details.commercial.value_basis,'unit');
+ const csv=check('SKU;Description;Qty;UOM;Line value;Currency\r\n0001;"Quoted; item\ncontinued";1.234,50;KG;2.500,25;EUR',{numberFormat:'comma'});assert.deepEqual(csv.errors,[]);assert.equal(csv.rows[0].quantity,1234.5);assert.equal(csv.rows[0].sku,'0001');assert.equal(csv.rows[0].details.commercial.value,'2500.25');assert.equal(csv.rows[0].details.commercial.value_basis,'line');
+ const explicit=check('Cargo ID,Parent ID,Code,Description,Package,Quantity,UOM,Inventory role,Part,SKU,Weight lb,Weight basis,L in,W in,H in,Dimension basis,commercial.value,commercial.value_basis,customs.hts,commercial.po,notes.text\na,b,HU-1,Phone,PIECE,25,EA,INVENTORY,PN,0001,5,PER_UNIT,1,2,3,PER_UNIT,50,line,851713,PO-1,Fragile\nb,,HU-2,Box,BOX,1,BOX,PACKAGING,,,,,,,,,,,,' );
+ assert.deepEqual(explicit.errors,[]);assert.equal(explicit.rows[0].key,'id:b');assert.equal(explicit.rows[1].parent_key,'id:b');assert.equal(explicit.rows[1].source_id,'HU-1');assert.equal(explicit.rows[1].gross_weight_basis,'PER_UNIT');assert.equal(explicit.rows[1].details.commercial.value_basis,'line');assert.equal(explicit.rows[1].details.notes.text,'Fragile');
+ const fill=check('Pallet ID\tBox ID\tSKU\tQuantity\nP1\tB1\tA\t5\n\t\tB\t6\nP2\t\tA\t7',{fillDown:true});assert.deepEqual(fill.errors,[]);assert.equal(fill.packages.get('BOX'),1);assert.equal(fill.packages.get('PALLET'),2);assert.equal(fill.stock.get('EA'),18);
+ assert.ok(check('Cargo ID,Parent ID,Package type,Quantity,Description\na,b,BOX,1,A\nb,a,BOX,1,B').errors.some(x=>/circular/i.test(x.message)));
+ assert.ok(check('SKU,Qty\nA,0').errors.some(x=>/positive/.test(x.message)));
+ assert.ok(check('SKU,Qty,Serial\nA,2,123').errors.some(x=>/quantity of 1/.test(x.message)));
+ assert.throws(()=>parseDelimited('SKU,Description\nA,"unclosed'),/quoted/);
+ assert.ok(check('SKU,Quantity,Unit value,Line value\nA,1,5,10').errors.some(x=>/only one declared/.test(x.message)));
+ const title=sheetAt(parseDelimited('Packing list\nSKU,Quantity,HTS code\n0001,10,851713'),1);assert.equal(title.headers.length,3);assert.deepEqual(normalizeRows(title,autoMap(title.headers)).errors,[]);
+ const capped=check('SKU,Quantity\n'+Array.from({length:1000},(_,i)=>'SKU'+i+',1').join('\n'));assert.equal(capped.errors.length,0);assert.equal(capped.rows.length,1000);
+ console.log('PASS WR spreadsheet model: quoted CSV/TSV, decimal commas, repeated package IDs, arbitrary parent IDs, source codes, UOM, measurement basis, details, serial and cycle guard, 1,000-row cap');
+})().catch(e=>{console.error(e);process.exitCode=1});
