@@ -7,7 +7,7 @@ const main=document.getElementById('main');
 let opening=false,bundlePromise=null;
 function captureWRReturn(){
  const ftz=sessionStorage.getItem('nodara:ftz-return-admission');
- if(ftz&&(window.__nodaraRoute==='ftz'||main.querySelector('.fc-workspace')))return {type:'FTZ_ADMISSION',id:ftz,label:'FTZ Admission'};
+ if(ftz&&(window.__nodaraRoute==='compliance_ftz'||main.querySelector('.fc-workspace')))return {type:'FTZ_ADMISSION',id:ftz,label:'FTZ Admission'};
  if(ftz)sessionStorage.removeItem('nodara:ftz-return-admission');
  const active=document.querySelector('[data-route].active,[data-view].active,[data-go].active');
  return {type:'PREVIOUS',label:active?.textContent?.trim()||'Back'};
