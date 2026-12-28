@@ -1,4 +1,5 @@
 import { supabase } from './supabase-client.js';
+async function outputCargoRows(wr){const data=[];for(let offset=0;;offset+=500){const r=await supabase.from('cargo_units').select('*').eq('organization_id',wr.organization_id).eq('job_id',wr.job_id).order('created_at').order('id').range(offset,offset+499);if(r.error)return r;data.push(...(r.data||[]));if((r.data||[]).length<500)return {data,error:null}}}
 
 const LB_PER_KG=2.2046226218,FT3_PER_M3=35.3146667215,IN3_TO_M3=0.000016387064,AIR_DIVISOR_IN3_PER_LB=166;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +15,7 @@ async function context(wrId){
   const {data:wr,error}=await supabase.from('warehouse_receipts').select('*').eq('id',wrId).single();if(error)throw error;
   const [jobR,cargoR,partiesR,visitR,locsR,refsR,unitsR,orgR,templatesR]=await Promise.all([
     supabase.from('jobs').select('*').eq('id',wr.job_id).single(),
-    supabase.from('cargo_units').select('*').eq('job_id',wr.job_id).order('created_at'),
+    outputCargoRows(wr),
     supabase.from('warehouse_receipt_parties').select('*').eq('warehouse_receipt_id',wrId),
     supabase.from('warehouse_visits').select('*').eq('warehouse_receipt_id',wrId).eq('direction','inbound').order('created_at',{ascending:false}).limit(1),
     supabase.from('warehouse_locations').select('id,code,name').eq('organization_id',wr.organization_id),
@@ -23,6 +24,7 @@ async function context(wrId){
     supabase.from('organizations').select('id,name,code').eq('id',wr.organization_id).maybeSingle(),
     supabase.from('organization_output_templates').select('*').eq('organization_id',wr.organization_id).eq('active',true)
   ]);
+  if(cargoR.error)throw cargoR.error;
   const job=jobR.data||null,cargo=cargoR.data||[],parties=partiesR.data||[],visit=visitR.data?.[0]||null,locs=locsR.data||[],refs=refsR.data||[],units=unitsR.data||{weight_unit:'LB',dimension_unit:'IN'},org=orgR.data||{name:'NODARA'},templates=templatesR.data||[];
   const entityIds=[...new Set(parties.map(p=>p.entity_id).filter(Boolean).concat(job?.customer_id?[job.customer_id]:[]))];
   let entities=[],addresses=[],contacts=[];
