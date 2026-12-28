@@ -162,3 +162,30 @@ body:has(.wr22-back) .wr22{padding-top:62px}.wr22-toast{position:fixed;z-index:4
 .wrx-arrival-grid [data-carrier-resolver] .nr-clear{border:0;background:transparent;padding:0;min-height:0}
 @media(max-width:850px){.wrx-cargo-table .wrx-weight-col,.wrx-cargo-table .wrx-loc-col{display:none}.wrx-cargo-table .wrx-tree-cell{max-width:46vw}.wrx-cargo-table td,.wrx-cargo-table th{padding:7px 5px}}
 @media(max-width:520px){.wrx-cargo-table .wrx-type-col{display:none}.wrx-tree-indent{flex-basis:calc(var(--indent)*7px);background:repeating-linear-gradient(90deg,transparent 0,transparent 5px,#31516b 5px,#31516b 6px,transparent 6px,transparent 7px)}.wrx-cargo-table .wrx-tree-cell{min-width:120px;max-width:57vw}.wrx-cargo-table .wrx-cargo-icon{display:none}.wrx-cargo-table .wrx-cargo-actions button[data-inside]{display:none}.wrx-cargo-table .wrx-cargo-name small{font-size:9px}.wrx-table-toolbar>div{gap:4px}.wrx-table-toolbar button{font-size:10px!important}.wrx-cargo-table .wrx-notes-icon{width:22px;min-width:22px}.wrx-table-toolbar{font-size:11px}}
+.wr22-unified .wrx-toolbar button:not(.primary),.wr22-unified .wrx-table-toolbar button,.wrx-bulk-modal .wrx-row-menu button,.wr22-unified #wr-note-retry{border:1px solid #35516c;background:#132b40;color:#bcd5ef;border-radius:8px;font-weight:600;cursor:pointer}
+.wr22-unified .wrx-toolbar button:not(.primary){min-height:39px;padding:8px 12px}
+.wr22-unified .wrx-table-toolbar button:hover:not(:disabled),.wr22-unified .wrx-toolbar button:not(.primary):hover,.wrx-bulk-modal .wrx-row-menu button:hover:not(:disabled){background:#214565;color:#fff}
+.wr22-unified .wrx-table-toolbar button:disabled{color:#71889e;background:#0d1d2b;border-color:#26394b;opacity:1;cursor:not-allowed}
+.wr22-unified .wrx-table-toolbar button.danger:not(:disabled),.wrx-bulk-modal .wrx-row-menu button.danger{color:#f1a3a3;border-color:#693d47;background:#2e202c}
+.wrx-cargo-table input[type=checkbox]{accent-color:#438de9;cursor:pointer;color-scheme:dark}
+.wrx-cargo-table .wrx-mobile-role{display:none}
+@media(max-width:520px){
+ .wrx-sectionhead .wrx-toolbar{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .wrx-toolbar .wr22-search{grid-column:1/-1;width:100%;min-width:0}
+ .wr22-unified .wrx-toolbar button{min-height:37px;padding:8px 9px}
+ .wrx-cargo-table{table-layout:fixed;width:100%;min-width:0}
+ .wrx-cargo-table .wrx-check-col{width:24px;padding-left:4px;padding-right:2px}
+ .wrx-cargo-table th:nth-child(3){width:48px}
+ .wrx-cargo-table th:last-child{width:60px}
+ .wrx-cargo-table .wrx-qty-col{white-space:normal;line-height:1.15}
+ .wrx-cargo-table .wrx-qty-col small{display:block}
+ .wrx-cargo-table .wrx-tree-cell{min-width:0;max-width:none;gap:1px}
+ .wr22-unified .wrx-tree-toggle,.wr22-unified .wrx-tree-leaf{width:13px;min-width:13px}
+ .wrx-cargo-table .wrx-cargo-name{min-width:0;overflow:hidden;display:block;max-width:100%}
+ .wrx-cargo-table .wrx-cargo-name strong{font-size:11px}
+ .wrx-cargo-table .wrx-cargo-actions{gap:0}
+ .wr22-unified .wrx-cargo-table .wrx-cargo-actions button{width:25px;min-width:25px}
+ .wrx-cargo-table .wrx-notes-icon{width:17px;min-width:17px}
+ .wrx-cargo-table .wrx-mobile-role{display:inline;font-size:9px;color:#91b3d6}
+ .wrx-cargo-table .wrx-mobile-role.inventory{color:#80cfa4}
+}
