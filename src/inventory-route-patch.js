@@ -12,5 +12,5 @@ document.addEventListener('click',e=>{
   if(!button)return;
   e.preventDefault();
   e.stopImmediatePropagation();
-  explorer.list();
+  if(window.nodaraInventoryLedger?.open)window.nodaraInventoryLedger.open();else explorer.list();
 },true);
