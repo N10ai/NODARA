@@ -125,3 +125,40 @@ body:has(.wr22-back) .wr22{padding-top:62px}.wr22-toast{position:fixed;z-index:4
 @media(max-width:520px){.wrx-cargo-modal .wr22-fields{grid-template-columns:minmax(0,1fr)}}
 .wr22-modal{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 .wrx-cargo-modal .wr22-field>span{font-size:11px;font-weight:600}
+
+/* WR compact cargo register */
+.wrx-count{font-size:12px;font-weight:600;color:#8caac7;margin-left:6px}
+.wrx-table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0 10px;color:#a0b4ca;font-size:12px}
+.wrx-table-toolbar>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wr22-unified .wrx-table-toolbar button{padding:5px 9px;min-height:30px;font-size:11px;border-radius:7px}
+.wrx-cargo-table-wrap{overflow:auto;border:1px solid #29435b;border-radius:12px;max-height:min(72vh,760px);background:#0c1a28}
+.wrx-cargo-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:auto;color:#dceaf7;font-size:12px}
+.wrx-cargo-table th{position:sticky;top:0;z-index:2;text-align:left;color:#92adc7;background:#13273a;font-size:11px;white-space:nowrap;font-weight:600;letter-spacing:.01em;padding:10px 8px;border-bottom:1px solid #36516b}
+.wrx-cargo-table td{padding:7px 8px;border-bottom:1px solid #1d3549;vertical-align:middle;white-space:nowrap}
+.wrx-cargo-table tr:last-child td{border-bottom:0}.wrx-cargo-table tbody tr:hover{background:#142d44}.wrx-cargo-table tbody tr.selected{background:#173a59}
+.wrx-cargo-table .wrx-check-col{width:30px;text-align:center;padding-left:9px;padding-right:4px}
+.wrx-tree-cell{display:flex;align-items:center;gap:4px;min-width:150px;max-width:600px}
+.wrx-tree-indent{align-self:stretch;flex:0 0 calc(var(--indent)*13px);background:repeating-linear-gradient(90deg,transparent 0px,transparent 11px,#31516b 11px,#31516b 12px,transparent 12px,transparent 13px)}
+.wr22-unified .wrx-tree-toggle,.wr22-unified .wrx-tree-leaf{display:grid;place-items:center;width:20px;min-width:20px;height:26px;padding:0;background:transparent;border:0;color:#88baee;border-radius:5px;font-size:21px;font-weight:600}
+.wr22-unified .wrx-tree-toggle:hover{background:#244664}
+.wrx-cargo-table .wrx-cargo-name{min-width:0;flex:1;gap:7px;white-space:normal;margin:0;min-height:31px}
+.wrx-cargo-table .wrx-cargo-name>span:last-child{min-width:0;overflow:hidden}
+.wrx-cargo-table .wrx-cargo-name strong,.wrx-cargo-table .wrx-cargo-name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:12px}
+.wrx-cargo-table .wrx-cargo-name small{font-size:10px;color:#90a8c0;margin-top:2px}
+.wrx-cargo-table .wrx-cargo-icon{width:27px;height:27px;display:grid;place-items:center;flex-shrink:0;border-radius:7px;background:#18324a;color:#8bbcf5}
+.wrx-cargo-table .wrx-cargo-icon svg{width:15px;height:15px}
+.wrx-cargo-table .wrx-role{font-size:10px;white-space:nowrap;padding:3px 6px}
+.wrx-qty-col small{color:#9ab0c6;font-size:10px}
+.wrx-cargo-table .wrx-cargo-actions{display:flex;gap:3px;justify-content:flex-end;flex-wrap:nowrap}
+.wr22-unified .wrx-cargo-table .wrx-cargo-actions button,.wr22-unified .wrx-notes-icon{display:grid;place-items:center;background:transparent;border:1px solid transparent;color:#8eb8e1;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:6px;font-size:18px}
+.wr22-unified .wrx-cargo-table .wrx-cargo-actions button:hover,.wr22-unified .wrx-notes-icon:hover{background:#214565;border-color:#345b82;color:white}
+.wrx-cargo-table .wrx-cargo-actions svg,.wrx-notes-icon svg{width:15px;height:15px}
+.wrx-bulk-modal{width:min(540px,94vw);max-height:90dvh;overflow:auto}
+.wrx-row-menu{display:grid;gap:6px;margin-top:15px}.wrx-row-menu button{display:flex;align-items:center;gap:9px;text-align:left;padding:10px 12px}.wrx-row-menu svg{height:17px;width:17px}
+.wrx-receipt-notes{grid-column:1/-1}.wrx-receipt-notes textarea,.wrx-detail-pane textarea,.wrx-bulk-modal textarea{min-height:100px;resize:vertical;width:100%;box-sizing:border-box;background:#0b1927;color:#e4effa;border:1px solid #35506b;border-radius:9px;padding:10px;font:inherit}
+.wrx-receipt-notes button[hidden]{display:none!important}
+.wrx-arrival-grid [data-carrier-resolver] .nr-label{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;color:#a7bed1;margin:0 0 6px}
+.wrx-arrival-grid [data-carrier-resolver] .nr-input{height:40px;min-height:40px;border-radius:9px;background:#0b1927;border-color:#35506b;font-size:14px!important}
+.wrx-arrival-grid [data-carrier-resolver] .nr-clear{border:0;background:transparent;padding:0;min-height:0}
+@media(max-width:850px){.wrx-cargo-table .wrx-weight-col,.wrx-cargo-table .wrx-loc-col{display:none}.wrx-cargo-table .wrx-tree-cell{max-width:46vw}.wrx-cargo-table td,.wrx-cargo-table th{padding:7px 5px}}
+@media(max-width:520px){.wrx-cargo-table .wrx-type-col{display:none}.wrx-tree-indent{flex-basis:calc(var(--indent)*7px);background:repeating-linear-gradient(90deg,transparent 0,transparent 5px,#31516b 5px,#31516b 6px,transparent 6px,transparent 7px)}.wrx-cargo-table .wrx-tree-cell{min-width:120px;max-width:57vw}.wrx-cargo-table .wrx-cargo-icon{display:none}.wrx-cargo-table .wrx-cargo-actions button[data-inside]{display:none}.wrx-cargo-table .wrx-cargo-name small{font-size:9px}.wrx-table-toolbar>div{gap:4px}.wrx-table-toolbar button{font-size:10px!important}.wrx-cargo-table .wrx-notes-icon{width:22px;min-width:22px}.wrx-table-toolbar{font-size:11px}}
