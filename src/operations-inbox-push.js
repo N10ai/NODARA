@@ -1,9 +1,10 @@
 import { supabase } from './supabase-client.js';
-import { drawer } from './operations-inbox-fast.js?v=20261010-editor11';
+
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function call(body){const {data,error}=await supabase.functions.invoke('nodara-reminder-push',{body});if(error){let detail;try{detail=await error.context.json()}catch{}throw new Error(detail?.message||data?.message||error.message||'Notifications could not be configured');}return data;}
 const registration=()=>navigator.serviceWorker.register(new URL('../nodara-push-sw.js',import.meta.url),{scope:new URL('../',import.meta.url).pathname}).then(()=>navigator.serviceWorker.ready);
 export async function openPush(org){
+ const {drawer}=await import('./operations-inbox-fast.js?v=20261227-performance1');
  const {root,close,run}=drawer('Push notifications',`<p>Receive request reminders on this device, even when NODARA is closed.</p><p class="muted">Notifications are sent to the assigned person, or to the request creator when unassigned. Enable each device you use.</p><p id="op-status" role="status">Checking this device…</p><div class="oi-actions"><button class="primary" id="op-enable">Enable notifications</button><button class="secondary" id="op-test" hidden>Send test</button><button class="secondary" id="op-disable" hidden>Disable this device</button></div>`);
  let reg,sub,subscriptionId;const status=root.querySelector('#op-status');
  const ios= /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);const installed=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;const supported=(!ios||installed)&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
@@ -14,6 +15,7 @@ export async function openPush(org){
  root.querySelector('#op-disable').onclick=e=>run(e.target,async()=>{const {error}=await supabase.from('operations_push_subscriptions').delete().eq('id',subscriptionId).eq('organization_id',org);if(error)throw error;await sub?.unsubscribe();await refresh();});
  await run(root.querySelector('#op-enable'),refresh);
 }
-async function followNotification(){const params=new URL(location.href).searchParams;const id=params.get('inbox_request');if(!id||!/^[0-9a-f-]{36}$/i.test(id))return;let attempts=0;const timer=setInterval(async()=>{if(!window.__nodaraAuthenticated||!window.nodaraGo||++attempts>120){if(attempts>120)clearInterval(timer);return;}clearInterval(timer);await window.nodaraGo('ops_inbox');await window.nodaraOperationsInbox?.openRequest(id,params.get('inbox_org'));const url=new URL(location.href);url.searchParams.delete('inbox_request');url.searchParams.delete('inbox_org');history.replaceState(null,'',url);},1000);}
-if('serviceWorker' in navigator)registration().catch(()=>{});
+async function followNotification(){const params=new URL(location.href).searchParams;const id=params.get('inbox_request');if(!id||!/^[0-9a-f-]{36}$/i.test(id))return;let attempts=0;const timer=setInterval(async()=>{if(++attempts>120){clearInterval(timer);return;}if(!window.__nodaraAuthenticated||!window.nodaraGo)return;clearInterval(timer);await window.nodaraGo('ops_inbox');await window.nodaraOperationsInbox?.openRequest(id,params.get('inbox_org'));const url=new URL(location.href);url.searchParams.delete('inbox_request');url.searchParams.delete('inbox_org');history.replaceState(null,'',url);},1000);}
+if('serviceWorker' in navigator){const prepare=()=>registration().catch(()=>{});typeof requestIdleCallback==='function'?requestIdleCallback(prepare,{timeout:6000}):setTimeout(prepare,1800);}
 followNotification();
+

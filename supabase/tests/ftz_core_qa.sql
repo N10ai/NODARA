@@ -1,6 +1,6 @@
 begin;
 do $qa$
-declare o uuid;a uuid;cust uuid;loc uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();ad uuid;request uuid:=gen_random_uuid();k text:='QA-FTZ-'||substr(gen_random_uuid()::text,1,8);r jsonb;rows jsonb;blocked boolean;one_short uuid;cr uuid;j3 uuid:=gen_random_uuid();w3 uuid:=gen_random_uuid();c3 uuid:=gen_random_uuid();ad3 uuid;cr3 uuid;
+declare o uuid;a uuid;cust uuid;loc uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();ad uuid;request uuid:=gen_random_uuid();k text:='QA-FTZ-'||substr(gen_random_uuid()::text,1,8);r jsonb;rows jsonb;blocked boolean;one_short uuid;cr uuid;j3 uuid:=gen_random_uuid();w3 uuid:=gen_random_uuid();c3 uuid:=gen_random_uuid();ad3 uuid;cr3 uuid;line_id uuid;ev uuid;sigpath text;cr_cancel uuid;g_loc uuid:=gen_random_uuid();g_job uuid:=gen_random_uuid();g_wr uuid:=gen_random_uuid();g_cargo uuid:=gen_random_uuid();req uuid:=gen_random_uuid();task_id uuid;task_req uuid:=gen_random_uuid();
 begin
  select m.organization_id,m.user_id,e.id into o,a,cust from public.organization_members m join public.entities e on e.organization_id=m.organization_id order by m.created_at limit 1;
  perform set_config('request.jwt.claim.sub',a::text,true);execute 'set local role authenticated';
@@ -42,8 +42,32 @@ begin
  perform public.nodara_authorize_ftz_cargo_release(cr,'EXPORT',k||'-ITN','QA destination','QA');
  perform public.nodara_authorize_ftz_cargo_release(cr,'EXPORT',k||'-ITN','QA destination','QA retry');
  if (select count(*) from public.ftz_disposition_lines l join public.ftz_dispositions d on d.id=l.disposition_id where d.cargo_release_id=cr)<>1 then raise exception 'Authorization duplicate lines';end if;
+
+ for line_id in select id from public.cargo_release_lines where cargo_release_id=cr order by id loop
+ blocked:=false;begin perform public.nodara_stage_cargo_release(cr);exception when others then blocked:=true;end;if not blocked then raise exception 'Staging bypass';end if;
+ perform public.nodara_cr_set_exception(line_id,'QA shortage');
+ blocked:=false;begin perform public.record_cargo_release_pick(line_id,1,'MANUAL',null);exception when others then blocked:=true;end;if not blocked then raise exception 'Pick exception bypass';end if;
+ perform public.nodara_cr_set_exception(line_id,null);
+ ev:=public.record_cargo_release_pick(line_id,1,'MANUAL',null);
+ perform public.reverse_cargo_release_pick(ev,'QA correction');
+ blocked:=false;begin perform public.record_cargo_release_pick(line_id,999,'MANUAL',null);exception when others then blocked:=true;end;if not blocked then raise exception 'Overpick accepted';end if;
+  perform public.record_cargo_release_pick(line_id,(select requested_quantity from public.cargo_release_lines where id=line_id),'MANUAL',null);
+ end loop;
+ perform public.nodara_stage_cargo_release(cr);
+ perform public.nodara_update_cargo_release_pickup(cr,null,'QA Driver','QA Carrier','QA Vehicle','QA Plate',null,true);
+ sigpath:=o::text||'/cargo-releases/'||cr::text||'/qa-signature.png';
+ -- Synthetic storage metadata exists only inside this rollback test; no network files are created.
+ execute 'reset role';
+ insert into storage.objects(bucket_id,name,metadata) values('nodara-evidence',sigpath,'{"mimetype":"image/png","size":1}');
+ execute 'set local role authenticated';
+ perform public.nodara_capture_cargo_release_signature(cr,'QA Driver','QA Carrier',sigpath,'qa-signature.png','image/png');
+ 
+ blocked:=false;begin perform public.nodara_complete_cargo_release_pod(cr,null,null,null);exception when others then blocked:=true;end;if not blocked then raise exception 'Early POD';end if;
  perform public.confirm_cargo_release(cr);
- if (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad) is distinct from 58::numeric then raise exception 'Withdrawal balance mismatch';end if;
+ r:=public.confirm_cargo_release(cr);if (r->>'existing')::boolean is distinct from true then raise exception 'Release retry failed';end if;
+ perform public.nodara_complete_cargo_release_pod(cr,null,null,null);
+ blocked:=false;begin perform public.reset_delete_cargo_releases(array[cr]);exception when others then blocked:=true;end;if not blocked then raise exception 'Posted deletion allowed';end if;
+ blocked:=false;begin perform public.record_cargo_release_pick(line_id,1,'MANUAL',null);exception when others then blocked:=true;end;if not blocked then raise exception 'Posted pick edit';end if; if (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad) is distinct from 58::numeric then raise exception 'Withdrawal balance mismatch';end if;
  if (select quantity from public.cargo_units where id=c1) is distinct from 8::numeric then raise exception 'Physical tally-out mismatch';end if;
  if (select regulatory_state from public.nodara_inventory_positions(o,cust,prod,null,c1)) is distinct from 'FTZ_POSTED' then raise exception 'Remaining physical/FTZ balance mismatch';end if;
  r:=public.nodara_post_ftz_cargo_release(cr);if (r->>'existing')::boolean is distinct from true then raise exception 'Withdrawal retry not idempotent';end if;
@@ -72,9 +96,49 @@ begin
  r:=public.create_cargo_release_with_lines(cust,k||'-RELEASE3',null,null,null,null,null,jsonb_build_array(jsonb_build_object('cargo_unit_id',c1,'requested_quantity',5,'uom','EA'),jsonb_build_object('cargo_unit_id',c3,'requested_quantity',3,'uom','EA')));cr3:=(r->>'id')::uuid;
  perform public.nodara_authorize_ftz_cargo_release(cr3,'EXPORT',k||'-ITN3','QA destination','QA');
  if (select count(*) from public.ftz_dispositions where cargo_release_id=cr3 and status='AUTHORIZED')<>2 then raise exception 'Multi-identity authorization incorrect';end if;
- perform public.confirm_cargo_release(cr3);
+
+ for line_id in select id from public.cargo_release_lines where cargo_release_id=cr3 order by id loop
+ 
+  perform public.record_cargo_release_pick(line_id,(select requested_quantity from public.cargo_release_lines where id=line_id),'MANUAL',null);
+ end loop;
+ perform public.nodara_stage_cargo_release(cr3);
+ perform public.nodara_update_cargo_release_pickup(cr3,null,'QA Driver','QA Carrier','QA Vehicle','QA Plate',null,true);
+ sigpath:=o::text||'/cargo-releases/'||cr3::text||'/qa-signature.png';
+ -- Synthetic storage metadata exists only inside this rollback test; no network files are created.
+ execute 'reset role';
+ insert into storage.objects(bucket_id,name,metadata) values('nodara-evidence',sigpath,'{"mimetype":"image/png","size":1}');
+ execute 'set local role authenticated';
+ perform public.nodara_capture_cargo_release_signature(cr3,'QA Driver','QA Carrier',sigpath,'qa-signature.png','image/png');
+  perform public.confirm_cargo_release(cr3);
  if (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad) is distinct from 53::numeric or (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad3) is distinct from 7::numeric then raise exception 'Multi-identity depletion mismatch';end if;
+
+ insert into public.warehouse_locations(id,organization_id,code,type,active,picking_enabled,ftz) values(g_loc,o,k||'-GEN','BIN',true,true,false);
+ insert into public.jobs(id,organization_id,job_number,customer_id) values(g_job,o,k||'-GEN',cust);
+ insert into public.warehouse_receipts(id,organization_id,job_id,receipt_number,received_at) values(g_wr,o,g_job,k||'-GEN',now());
+ insert into public.warehouse_receipt_parties(organization_id,warehouse_receipt_id,role,display_name) values(o,g_wr,'shipper','QA'),(o,g_wr,'consignee','QA');
+ insert into public.cargo_units(id,organization_id,job_id,inventory_item_id,description,part_number,lot_number,package_type,quantity,uom,status,processing_status,warehouse_location_id,metadata) values(g_cargo,o,g_job,prod,'QA General',k,'L04','PIECE',15,'EA','received','processed',g_loc,'{"inventory_control_level":"INVENTORY","editor_draft":false}');
+ perform public.nodara_complete_receiving(g_wr,null);
+ cr_cancel:=public.nodara_cr_create_draft(o,req,cust,k||'-CANCEL');
+ if public.nodara_cr_create_draft(o,req,cust,k||'-CANCEL')<>cr_cancel then raise exception 'Draft retry duplicated';end if;
+ perform public.nodara_cr_allocate_batch(cr_cancel,jsonb_build_array(jsonb_build_object('cargo_unit_id',g_cargo,'quantity',7,'uom','EA')));
+ select id into line_id from public.cargo_release_lines where cargo_release_id=cr_cancel;
+ perform public.record_cargo_release_pick(line_id,2,'MANUAL',null);
+ blocked:=false;begin perform public.nodara_cr_cancel(cr_cancel,'QA cancellation',false);exception when others then blocked:=true;end;if not blocked then raise exception 'Cancellation accepted without stock return';end if;
+ perform public.nodara_cr_cancel(cr_cancel,'QA cancellation',true);
+ if (select quantity from public.cargo_units where id=g_cargo)<>15 or (select status from public.cargo_releases where id=cr_cancel)<>'CANCELLED' then raise exception 'Cancellation changed physical stock';end if;
+ if (select available from public.nodara_inventory_positions(o,cust,prod,null,g_cargo))<>15 then raise exception 'Reservation not released';end if;
+ if not exists(select 1 from public.cargo_release_activity where cargo_release_id=cr_cancel and event_type='CANCELLED') then raise exception 'Cancellation missing audit';end if;
+
+ task_id:=public.nodara_cr_create_task(cr_cancel,task_req,'QA followup','Review cancelled release',now()+interval '1 day','QA',a);
+ if public.nodara_cr_create_task(cr_cancel,task_req,'QA followup','Review cancelled release',null,'QA',a)<>task_id or not exists(select 1 from public.operations_request_transactions where cargo_release_id=cr_cancel and request_id=task_id) then raise exception 'Linked task retry or linkage failed';end if;
+ r:=public.nodara_cr_page(o,k||'-CANCEL',null,0,50); if (r->>'total')::int<>1 or r#>>'{rows,0,status}'<>'CANCELLED' then raise exception 'Register page incorrect %',r;end if;
+ -- Tenant-isolation checks with a synthetic non-member session.
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ if exists(select 1 from public.cargo_releases where id=cr_cancel) or exists(select 1 from public.cargo_release_lines where cargo_release_id=cr_cancel) or exists(select 1 from public.cargo_release_evidence where cargo_release_id=cr) then raise exception 'Cross-workspace CR visibility';end if;
+ blocked:=false;begin perform public.nodara_cr_cancel(cr_cancel,'QA nonmember',true);exception when others then blocked:=true;end;if not blocked then raise exception 'Cross-workspace cancellation';end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
  execute 'reset role';
 end $qa$;
 rollback;
-select 'PASS: import/retry, 2 WRs and repeated SKU, exact quantity tally, shortage resolution, authorization, posting/retry, locked posted source, integrated stock, authorization and partial tally-out, period balance and values, evidence export, immutable tally, multi-admission register import, custom fields, line value and retry, multi-admission release with separate balances (rolled back)' as result;
+select 'PASS: FTZ regression, CR authorization gates, pick exception/reversal, overpick, staging, verified signature, idempotent posting, POD, immutable posted history, multi-admission depletion, general-stock cancel and reservation return, linked task retry, register paging and tenant isolation (rolled back)' as result;
+
