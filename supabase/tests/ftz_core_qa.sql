@@ -1,6 +1,6 @@
 begin;
 do $qa$
-declare o uuid;a uuid;cust uuid;loc uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();ad uuid;request uuid:=gen_random_uuid();k text:='QA-FTZ-'||substr(gen_random_uuid()::text,1,8);r jsonb;rows jsonb;blocked boolean;one_short uuid;cr uuid;
+declare o uuid;a uuid;cust uuid;loc uuid:=gen_random_uuid();prod uuid:=gen_random_uuid();j1 uuid:=gen_random_uuid();j2 uuid:=gen_random_uuid();w1 uuid:=gen_random_uuid();w2 uuid:=gen_random_uuid();p1 uuid:=gen_random_uuid();p2 uuid:=gen_random_uuid();c1 uuid:=gen_random_uuid();c2 uuid:=gen_random_uuid();ad uuid;request uuid:=gen_random_uuid();k text:='QA-FTZ-'||substr(gen_random_uuid()::text,1,8);r jsonb;rows jsonb;blocked boolean;one_short uuid;cr uuid;j3 uuid:=gen_random_uuid();w3 uuid:=gen_random_uuid();c3 uuid:=gen_random_uuid();ad3 uuid;cr3 uuid;
 begin
  select m.organization_id,m.user_id,e.id into o,a,cust from public.organization_members m join public.entities e on e.organization_id=m.organization_id order by m.created_at limit 1;
  perform set_config('request.jwt.claim.sub',a::text,true);execute 'set local role authenticated';
@@ -59,7 +59,22 @@ begin
  r:=public.nodara_ftz_import_admissions(o,rows,request);
  if (select count(*) from public.ftz_expected_cargo e join public.ftz_admissions ad2 on ad2.id=e.admission_id where ad2.admission_number=k||'-CSV')<>1 then raise exception 'Register retry duplicated %',r;end if;
  if not exists(select 1 from public.nodara_ftz_release_control(cr) where is_ftz and authorization_status='POSTED') then raise exception 'Release control lost posted data';end if;
+ insert into public.jobs(id,organization_id,job_number,customer_id) values(j3,o,k||'-3',cust);
+ insert into public.warehouse_receipts(id,organization_id,job_id,receipt_number,received_at) values(w3,o,j3,k||'-3',now()-interval '1 day');
+ insert into public.warehouse_receipt_parties(organization_id,warehouse_receipt_id,role,display_name) values(o,w3,'shipper','QA'),(o,w3,'consignee','QA');
+ insert into public.cargo_units(id,organization_id,job_id,inventory_item_id,description,part_number,lot_number,package_type,quantity,uom,status,processing_status,warehouse_location_id,metadata) values(c3,o,j3,prod,'QA part',k,'L03','PIECE',10,'EA','received','processed',loc,'{"inventory_control_level":"INVENTORY","editor_draft":false}');
+ ad3:=public.nodara_create_ftz_admission(o,k||'-THIRD','QA source','NPF');
+ rows:=jsonb_build_array(jsonb_build_object('part_number',k,'description','QA part','quantity',10,'uom','EA','details',jsonb_build_object('lot_number','L03','unit_value','3','currency','USD')));
+ perform public.nodara_ftz_import_expected(ad3,rows,gen_random_uuid());
+ perform public.nodara_link_ftz_receipt(ad3,w3);perform public.nodara_complete_receiving(w3,null);
+ perform public.nodara_ftz_reconcile_admission(ad3);perform public.nodara_ftz_record_authorization(ad3,cust,'NPF','QA SITE','CBP_214',k||'-AUTH3',now()-interval '3 days',k||'-IDENTITY3','QA');
+ perform public.nodara_ftz_post_verified_admission(ad3,now()-interval '1 hour');
+ r:=public.create_cargo_release_with_lines(cust,k||'-RELEASE3',null,null,null,null,null,jsonb_build_array(jsonb_build_object('cargo_unit_id',c1,'requested_quantity',5,'uom','EA'),jsonb_build_object('cargo_unit_id',c3,'requested_quantity',3,'uom','EA')));cr3:=(r->>'id')::uuid;
+ perform public.nodara_authorize_ftz_cargo_release(cr3,'EXPORT',k||'-ITN3','QA destination','QA');
+ if (select count(*) from public.ftz_dispositions where cargo_release_id=cr3 and status='AUTHORIZED')<>2 then raise exception 'Multi-identity authorization incorrect';end if;
+ perform public.confirm_cargo_release(cr3);
+ if (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad) is distinct from 53::numeric or (select sum(quantity_delta) from public.ftz_inventory_ledger where admission_id=ad3) is distinct from 7::numeric then raise exception 'Multi-identity depletion mismatch';end if;
  execute 'reset role';
 end $qa$;
 rollback;
-select 'PASS: import/retry, 2 WRs and repeated SKU, exact quantity tally, shortage resolution, authorization, posting/retry, locked posted source, integrated stock, authorization and partial tally-out, period balance and values, evidence export, immutable tally, multi-admission register import, custom fields, line value and retry (rolled back)' as result;
+select 'PASS: import/retry, 2 WRs and repeated SKU, exact quantity tally, shortage resolution, authorization, posting/retry, locked posted source, integrated stock, authorization and partial tally-out, period balance and values, evidence export, immutable tally, multi-admission register import, custom fields, line value and retry, multi-admission release with separate balances (rolled back)' as result;
