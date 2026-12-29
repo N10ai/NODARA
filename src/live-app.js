@@ -1,4 +1,4 @@
-import { install as installShell, home as openHome } from './nav-shell.js?v=20261228-work1';
+import { install as installShell, home as openHome } from './nav-shell.js?v=20261228-crfinish1';
 import { getSession, signInWithPassword, signUpWithPassword, signOut, ensureWorkspace } from './auth-session.js';
 import { getInventorySnapshot, findInventory } from './live-data.js';
 import './operational-context-engine.js?v=20260905-1230';
