@@ -1,3 +1,3 @@
-export {listCR,createCR,openCR} from './cargo-releases-core-v3.js?v=20261229-delete1';
-import {listCR,createCR,openCR} from './cargo-releases-core-v3.js?v=20261229-delete1';
+export {listCR,createCR,openCR} from './cargo-releases-core-v3.js?v=20261229-fast1';
+import {listCR,createCR,openCR} from './cargo-releases-core-v3.js?v=20261229-fast1';
 window.nodaraRelease=listCR;window.nodaraCRNew=createCR;window.nodaraCROpen=openCR;
