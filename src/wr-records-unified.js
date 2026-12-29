@@ -1,4 +1,4 @@
-import {openWRDeletion} from './wr-delete-dialog.js?v=20261227-wrsafe1';
+import {openWRDeletion} from './wr-delete-dialog.js?v=20261228-unitprefs1';
 import { supabase } from './supabase-client.js';
 import { mountDataView } from './data-view.js?v=20260902-0035';
 
