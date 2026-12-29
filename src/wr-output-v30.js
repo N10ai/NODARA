@@ -34,7 +34,7 @@ async function context(wrId){
   return{wr,job,cargo,parties,visit,locs,refs,units,org,templates,entities,addresses,contacts,customer};
 }
 const isSavedCargo=x=>x.metadata?.editor_draft!==true&&(String(x.processing_status||'').toLowerCase()==='processed'||String(x.status||'').toLowerCase()==='received');const roots=rows=>rows.filter(x=>!x.parent_id&&isSavedCargo(x));
-const loc=(c,row)=>c.locs.find(x=>x.id===(row.current_location_id||row.warehouse_location_id))?.code||'PENDING';
+const loc=(c,row)=>{const byId=new Map(c.cargo.map(x=>[x.id,x])),seen=new Set();while(row?.parent_id){if(seen.has(row.id)||!byId.has(row.parent_id))return 'REVIEW';seen.add(row.id);row=byId.get(row.parent_id)}return c.locs.find(x=>x.id===(row?.warehouse_location_id||row?.current_location_id))?.code||'PENDING'};
 const partyRow=(c,role)=>c.parties.find(x=>String(x.role||'').toUpperCase()===role)||null;
 const partyEntity=(c,p)=>p?.entity_id?c.entities.find(e=>e.id===p.entity_id):null;
 const partyAddress=(c,p)=>{if(!p?.entity_id)return null;return c.addresses.find(a=>a.id===p.address_id&&a.entity_id===p.entity_id)||c.addresses.find(a=>a.entity_id===p.entity_id&&a.is_primary)||c.addresses.find(a=>a.entity_id===p.entity_id)||null};
