@@ -1,0 +1,44 @@
+/* Shared transactional reports: use the same tokens and controls as FTZ and CR. */
+.ow-workspace.fc-workspace{padding:0;max-width:100%;min-width:0;color:var(--fc-text)}
+.ow-nav{display:flex;gap:5px;border-bottom:1px solid var(--fc-border);padding:0 0 10px;margin:0 0 16px;overflow:auto}
+.ow-nav button{border-color:transparent;background:transparent;white-space:nowrap;color:var(--fc-muted)}
+.ow-nav button.active{background:var(--fc-hover);color:var(--fc-blue);border-color:var(--fc-border);font-weight:650}
+.ow-panel{min-width:0;margin-bottom:12px;overflow:hidden}
+.ow-panel .fc-section-head{flex-wrap:wrap;align-items:center}
+.ow-editor-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ow-editor-head .fc-actions{margin-left:auto}
+.ow-kind-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:9px;margin-bottom:16px}
+.ow-kind-grid button,.ow-choice{justify-content:flex-start;text-align:left;white-space:normal;min-height:44px}
+.ow-kind-grid button:hover,.ow-choice:hover{border-color:var(--fc-blue);color:var(--fc-blue)}
+.ow-report-list{display:grid;gap:6px}
+.ow-report-list button{display:flex;width:100%;justify-content:space-between;text-align:left;gap:12px;white-space:normal}
+.ow-report-list small,.ow-table small{display:block;color:var(--fc-muted);font-size:11px;margin-top:4px}
+.ow-table{width:100%;max-width:100%;min-width:0;overflow:auto;border:1px solid var(--fc-border);border-radius:9px;margin:10px 0 6px;overscroll-behavior-inline:contain}
+.ow-table table{border-collapse:collapse;width:100%;text-align:left;font-size:12px}
+.ow-table th,.ow-table td{padding:8px;border-bottom:1px solid var(--fc-border);vertical-align:middle;white-space:nowrap}
+.ow-table th{font-size:11px;color:var(--fc-muted);font-weight:650;background:var(--fc-bg);position:sticky;top:0}
+.ow-table tr:last-child td{border-bottom:0}
+.ow-table input,.ow-table select{width:112px;min-width:80px;padding:6px;min-height:34px;font-size:12px}
+.ow-table input[data-field=description],.ow-table input[data-field=note]{width:215px}
+.ow-table input[data-field=quantity],.ow-table input[data-field=uom]{width:85px}
+.ow-table button{min-height:32px;padding:5px 9px}
+.ow-option-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px 12px;margin:10px 0}
+.ow-option-grid label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.ow-option-grid input,.ow-file input{accent-color:var(--fc-blue);width:15px;height:15px;min-height:0}
+.ow-details{border:1px solid var(--fc-border);border-radius:8px;padding:10px;margin:10px 0}
+.ow-details summary{font-size:12px;cursor:pointer;color:var(--fc-blue)}
+.ow-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:8px 0}
+.ow-metrics div{border:1px solid var(--fc-border);border-radius:8px;padding:12px}
+.ow-metrics span{display:block;color:var(--fc-muted);font-size:11px}
+.ow-metrics b{font-size:20px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ow-confirm{display:grid;gap:10px;padding:14px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-card)}
+.ow-confirm button{justify-self:end}
+.ow-dialog{width:min(860px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto}
+.ow-files{display:grid;gap:8px;max-height:40dvh;overflow:auto;margin:10px 0}
+.ow-file{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:10px;border:1px solid var(--fc-border);border-radius:8px}
+.ow-upload{display:inline-flex;align-items:center;cursor:pointer;position:relative;border:1px solid var(--fc-border);background:var(--fc-card);border-radius:8px;padding:9px 12px;font-size:12px;font-weight:600}
+.ow-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ow-dialog .fc-dialog-body{min-width:0}
+.ow-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.ow-wrap{overflow-wrap:anywhere;white-space:normal}
+@media(max-width:650px){.ow-kind-grid{grid-template-columns:1fr 1fr}.ow-workspace .fc-section-head{align-items:flex-start}.ow-editor-head .fc-actions{margin-left:0;flex-wrap:wrap}.ow-confirm button{justify-self:stretch}.ow-table input{font-size:16px}.ow-dialog .fc-fields{grid-template-columns:1fr}.ow-panel{padding:10px}.ow-dialog{padding:12px}}

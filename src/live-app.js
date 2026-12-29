@@ -1,4 +1,4 @@
-import { install as installShell, home as openHome } from './nav-shell.js?v=20261227-performance1';
+import { install as installShell, home as openHome } from './nav-shell.js?v=20261228-work1';
 import { getSession, signInWithPassword, signUpWithPassword, signOut, ensureWorkspace } from './auth-session.js';
 import { getInventorySnapshot, findInventory } from './live-data.js';
 import './operational-context-engine.js?v=20260905-1230';
@@ -9,3 +9,4 @@ function home(){return openHome()}
 async function inventory(){shell('Inventory','Inventory.','<p class="muted">Loading…</p>');try{const rows=await getInventorySnapshot();shell('Inventory','Inventory.',rows.length?rows.map(r=>`<div class="inventory-card"><b>${esc(r.part_number||r.sku||r.item_key||'Cargo')}</b><strong>${Number(r.total_units||0)} EA</strong></div>`).join(''):'<div class="empty"><b>No inventory yet.</b></div>')}catch(e){errorScreen('Inventory could not load',e)}}
 async function release(prefill=''){shell('Warehouse · Cargo Release','What should leave?',`<div class="card"><input id="cr-search" value="${esc(prefill)}"><button id="cr-find" class="primary wide">Find inventory</button><div id="cr-results"></div></div>`);document.getElementById('cr-find').onclick=async()=>{const rows=await findInventory(document.getElementById('cr-search').value);document.getElementById('cr-results').innerHTML=rows.length?rows.map(r=>`<div class="inventory-card"><b>${esc(r.part_number||r.sku||r.item_key)}</b><strong>${Number(r.total_units||0)} EA</strong></div>`).join(''):'<div class="empty">No inventory found.</div>'}}
 function account(){shell('Account','Account.',`<div class="card"><b>${esc(session?.user?.email)}</b></div>`)}function errorScreen(t,e){shell('NODARA',t,`<p class="warning">${esc(e?.message||e)}</p>`)}Object.assign(window,{nodaraRelease:release});async function boot(){installShell();try{session=await getSession();if(!session)return login();window.__nodaraAuthenticated=true;await ensureWorkspace();installShell();await home()}catch(e){window.__nodaraAuthenticated=false;login();const s=document.getElementById('auth-status');if(s)s.textContent=e?.message||'Please sign in.'}}boot();
+
