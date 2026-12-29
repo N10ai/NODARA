@@ -3,7 +3,7 @@ import {cargoMetrics,displayMeasures,measurementColumns,getColumns,columnPicker,
 import { supabase } from './supabase-client.js';
 import { mountRecordResolver } from './nodara-record-resolver.js?v=20261227-wr-bulk1';
 import {getPackingModel,packingOrder,packingNumber,formatPackageCounts,formatStockCounts,packagingTypeLabel,packingWarnings,packingConfigPreview} from './wr-packing-model.js?v=20261227-packing1';
-import {openWRDeletion} from './wr-delete-dialog.js?v=20261228-unitprefs1';
+import {openWRDeletion} from './wr-delete-dialog.js?v=20261229-delete1';
 import './workflow-studio.js?v=20260911-wf3';
 
 if(!document.querySelector('link[data-wr22-css]')){const l=document.createElement('link');l.rel='stylesheet';l.href='./wr-canonical-v22.css?v=20261228-unitprefs1';l.dataset.wr22Css='1';document.head.appendChild(l)}
