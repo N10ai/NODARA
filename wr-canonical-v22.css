@@ -263,3 +263,25 @@ body:has(.wr22-back) .wr22{padding-top:62px}.wr22-toast{position:fixed;z-index:4
 .wrx-selected-product>div{min-width:0}.wrx-selected-product small,.wrx-selected-product b,.wrx-selected-product span{display:block;overflow-wrap:anywhere}.wrx-selected-product small{color:#7ab5ff;font-size:10px;letter-spacing:.06em}.wrx-selected-product b{color:#e3efff;font-size:15px;margin:4px 0}.wrx-selected-product span{color:#a0bbd4;font-size:12px}.wrx-selected-product button{flex:none}
 .wrx-product-defaults{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.45;color:#c6d9ec;padding:10px 0}.wrx-product-defaults input{width:17px;height:17px;flex:none;accent-color:#388bf0;margin:2px 0}.wrx-product-defaults small{display:block;color:#819ab3;font-size:11px}
 .wrx-auto-role{padding:7px 10px;border:1px solid #4488c044;background:#4187c710;color:#87b2dc;font-size:11px;border-radius:8px}.wrx-advanced-packing{margin:8px 0;padding:7px;border:1px solid #45647b66;border-radius:8px}.wrx-advanced-packing summary{cursor:pointer;font-size:11px;color:#8ca2ba}.wrx-advanced-packing label{margin-top:8px}.wrx-packing-actions .cargo-column-picker{margin-right:7px}.wr22-active .cargo-datatable .wrx-pack-symbol{width:26px;height:26px;flex:none}.wr22-active .cargo-datatable .wrx-pack-symbol svg{width:17px;height:17px}.wr22-active .cargo-datatable .wrx-link{color:#66a9f1;font-size:11px;padding:3px 5px}.wr22-active .cargo-datatable .cargo-tree-name small{max-width:260px}.wr22-active .cargo-datatable td{font-size:11px}
+
+/* Unified receiving: one entry point, progressive details and compact packing placement. */
+.wrx-add-menu{width:min(100%,460px)!important;max-width:460px!important}
+.wrx-add-options{display:grid;gap:8px;padding:4px 0}
+.wrx-add-options>button{display:flex!important;align-items:center;gap:12px;text-align:left;width:100%;min-height:60px;padding:12px!important;white-space:normal!important;border:1px solid #42638366;background:#14283b;border-radius:12px;color:inherit}
+.wrx-add-options>button:hover{background:#1b3854;border-color:#559be5}
+.wrx-add-options>button>svg{color:#68b2ff;flex:0 0 23px;width:23px;height:23px}
+.wrx-add-options>button>span:nth-child(2){flex:1;min-width:0}
+.wrx-add-options b,.wrx-add-options small{display:block}
+.wrx-add-options b{font-size:14px;color:#e7f2ff}.wrx-add-options small{font-size:12px;color:#a4b9cd;margin-top:4px;line-height:1.35}
+.wrx-add-options>button>span:last-child{font-size:20px;color:#80a5c7}
+.wrx-packing-head .wrx-packing-tools{display:flex!important;justify-content:flex-end;flex:0 0 auto;gap:4px}
+.wrx-packing-head .wrx-packing-tools>button{white-space:nowrap;min-height:38px}
+.wrx-cargo-ready{display:flex;justify-content:flex-end;margin-bottom:8px}
+.wrx-placement{display:grid;gap:8px;border:1px solid #42638366;border-radius:10px;padding:10px;margin:8px 0;background:#142b3e66}
+.wrx-placement input,.wrx-placement select{min-width:0;width:100%}
+.wrx-placement small{color:#a4b9cd;line-height:1.4}
+.wrx-cargo-modal [hidden],.wrx-add-menu [hidden]{display:none!important}
+.wrx-dim-repeat{font-size:11px!important;margin-left:5px;color:#9ac7ff!important;background:transparent!important;border:0!important;padding:2px 0!important}
+.wrx-new-location{margin-top:12px}
+.wrx-cargo-modal .wr22-pill input{min-width:0}
+@media(max-width:600px){.wrx-add-menu{width:calc(100vw - 20px)!important}.wrx-packing-head{align-items:center}.wrx-packing-head .wrx-packing-tools>button{font-size:12px;padding:8px}.wrx-cargo-modal .wrx-cargo-footer{display:flex;flex-wrap:wrap}.wrx-cargo-modal .wrx-cargo-footer>button{flex:1 1 auto}}

@@ -53,4 +53,34 @@ export function getPackingModel(rows){
  return {totals,groups:[...groups.values()].sort((a,b)=>order.compare(a.sku||a.part||a.description,b.sku||b.part||b.description)),rollups,ordered,stockRows,packageRows,children,unclassified,overlapping,orphans,cycles,groupedParents,visibleCount:visible.length,draftCount:rows.length-visible.length,roots:children.get(null)||[]};
 }
 export function packingWarnings(m){return [m.unclassified.length?m.unclassified.length+' finalized line(s) not assigned an inventory role; excluded from inventory totals.':'',m.overlapping.length?m.overlapping.length+' nested stock line(s) excluded because an ancestor controls inventory.':'',m.orphans.length?m.orphans.length+' line(s) have a missing/unfinalized parent.':'',m.cycles.length?m.cycles.length+' line(s) have invalid circular packaging; excluded.':'',m.groupedParents.length?m.groupedParents.length+' grouped package line(s) have contents recorded as line totals; individual package allocation is not specified.':'',m.draftCount?m.draftCount+' unfinished line(s) excluded from totals.':''].filter(Boolean)}
-export function packingConfigPreview(config){const levels=config.levels||[],items=config.items||[],control=config.control||'items',errors=[],packages=new Map(),stock=new Map(),equivalents=new Map();let multiplier=1,records=0;if(levels.length>6||!items.length||items.length>20)errors.push('Use up to 6 packaging levels and 1–20 product lines.');if(control==='package'&&(!levels.length||items.length!==1))errors.push('Sealed package control needs a packaging level and one product.');for(const l of levels){const n=Number(l.count);if(!Number.isInteger(n)||n<1||n>100||!l.type||pieceTypes.has(l.type)||!l.uom){errors.push('Enter 1–100 packages per level and choose a package type.');continue}multiplier*=n;records+=multiplier;add(packages,l.type,multiplier)}for(const item of items){const n=Number(item.quantity);if(!Number.isFinite(n)||n<=0||n>1e9||!item.uom){errors.push('Each inventory line needs a positive quantity and UOM.');continue}if(!String(item.sku||item.part_number||item.description||'').trim())errors.push('Enter a SKU, part number or description for each product.');if(control==='package'){if(levels.length){add(stock,levels.at(-1).uom,multiplier);add(equivalents,uom(item.uom),multiplier*n)}}else add(stock,uom(item.uom),multiplier*n)}if(control!=='package')records+=multiplier*items.length;if(records>500)errors.push('Maximum 500 actual records per build. Add more in another build.');return {packages,stock,equivalents,records,errors:[...new Set(errors)]}}
+// Package numbers are one-based in the innermost level.
+export function packingPlacement(item,levels){
+ const mode=item.placement||'all',counts=levels.map(l=>Number(l.count)),total=counts.reduce((a,b)=>a*b,1),last=counts.at(-1)||1;
+ if(!counts.every(n=>Number.isInteger(n)&&n>=1&&n<=100)||!Number.isSafeInteger(total)||total>500)return {indices:[],error:'Enter valid package counts first.'};
+ if(mode==='all')return {indices:null,count:total};
+ if(!levels.length)return {indices:[],error:'Add packaging before selecting specific packages.'};
+ const max=mode==='per_parent'?last:total;if(!['per_parent','global'].includes(mode))return{indices:[],error:'Choose package placement.'};
+ const set=new Set(),range=String(item.package_range||'').trim();
+ if(!range)return {indices:[],error:'Enter package numbers, e.g. 1-5 or 1,3,6.'};
+ for(const chunk of range.split(',')){
+  const m=chunk.trim().match(/^([0-9]+)(?: *- *([0-9]+))?$/);if(!m)return{indices:[],error:'Use numbers or ranges, e.g. 1-5,8.'};
+  const a=Number(m[1]),b=Number(m[2]||m[1]);if(a<1||b<a||b>max)return{indices:[],error:'Package numbers must be between 1 and '+max+'.'};
+  for(let n=a;n<=b;n++)set.add(n);
+ }
+ const indices=Array.from({length:total},(_,i)=>i+1).filter(i=>set.has(mode==='per_parent'?((i-1)%last)+1:i));
+ return {indices,count:indices.length};
+}
+export function packingConfigPreview(config){
+ const levels=config.levels||[],items=config.items||[],control=config.control||'items',errors=[],packages=new Map(),stock=new Map(),equivalents=new Map(),placement=[],covered=new Set();let multiplier=1,records=0;
+ if(levels.length>6||!items.length||items.length>20)errors.push('Use up to 6 packaging levels and 1–20 product lines.');
+ if(control==='package'&&(!levels.length||items.length!==1))errors.push('Sealed package control needs a packaging level and one product.');
+ for(const l of levels){const n=Number(l.count);if(!Number.isInteger(n)||n<1||n>100||!l.type||pieceTypes.has(l.type)||!l.uom){errors.push('Enter 1–100 packages per level and choose a package type.');continue}multiplier*=n;records+=multiplier;add(packages,l.type,multiplier)}
+ for(const item of items){const n=Number(item.quantity),pl=packingPlacement(control==='package'?{placement:'all'}:item,levels);placement.push(pl);
+ if(pl.error)errors.push(pl.error);if(!Number.isFinite(n)||n<=0||n>1e9||!item.uom){errors.push('Each inventory line needs a positive quantity and UOM.');continue}
+ if(!String(item.sku||item.part_number||item.description||'').trim())errors.push('Enter a SKU, part number or description for each product.');
+ if(control==='package'){if(levels.length){add(stock,levels.at(-1).uom,multiplier);add(equivalents,uom(item.uom),multiplier*n)}}
+ else {const count=pl.count||0;records+=count;add(stock,uom(item.uom),count*n);if(multiplier<=500){if(pl.indices===null)for(let i=1;i<=multiplier;i++)covered.add(i);else for(const i of pl.indices||[])covered.add(i)}}
+ }
+ if(records>500)errors.push('Maximum 500 actual records per build. Add more in another build.');
+ return {packages,stock,equivalents,records,errors:[...new Set(errors)],placement,unassigned:control==='items'&&levels.length&&multiplier<=500?Math.max(0,multiplier-covered.size):0};
+}
