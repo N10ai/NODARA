@@ -1,5 +1,5 @@
 import { supabase } from './supabase-client.js';
-import { mountCargoWorkspace } from './cargo-workspace.js';
+import { mountCargoWorkspace } from './cargo-workspace.js?v=20261229-picker2';
 import { mountPlannedCargoWorkspace } from './planned-cargo-workspace.js';
 const main=document.getElementById('main');
 let busy=false;
