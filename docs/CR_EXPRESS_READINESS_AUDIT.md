@@ -1,0 +1,19 @@
+# Cargo release readiness and express receiving — audit
+
+## Actual readiness
+Read-only audit of the workspace identified the following:
+- WR-261227-0001: 3 unfinished draft cargo rows, 4 root handling units without a location, 4 unspecified inventory-control levels. Ten processed, unrestricted, non-serialized inventory-bearing leaf positions are eligible for the new express verification path once physically counted and given their actual general warehouse location. These positions are not automatically received or reserved.
+- WR-260925-0001: a historical completed WR has a PLT quantity linked to a Part Master with EA base UOM (10 PLT vs EA) and an unfinished draft pallet. Existing master balance makes automatic conversion/reposting unsafe; show exact UOM mismatch and route to inventory reconciliation.
+- WR-261228-0003: linked FTZ admission with 30 pending inventory positions. Complete regulatory admission/posting; no general-stock override.
+
+## Workflow
+Allocator exposes a per-WR readiness review, precise line blockers, and administrative warnings. On an open ordinary WR, select already-processed physical leaf positions, explicitly verify the whole recorded count, choose the actual general location if missing, and allocate a full or partial quantity. Each verified position posts exactly once to the existing inventory ledger and is reserved atomically. The rest of the WR stays open; subsequent normal receipt completion cannot re-post verified stock. Direct edits of verified quantity, control, ownership or location are guarded; use canonical inventory operations. Existing drafts, serials, holds, expiry, regulated cargo, mixed regulated handling units, compliance exceptions, inbound ID checks and linked transport reconciliation are not bypassed. Historical completed receipts with contradictory data are not automatically repaired.
+
+Quick receive cargo is a separate explicit path for physically present, previously unrecorded ordinary stock. It creates a real completed WR and canonical received stock, then allocates to the CR in one transaction. Missing shipper/consignee are not fabricated; they are optional commercial metadata for this expressly verified quick receiving workflow. It requires real customer, description, quantity/UOM, actual eligible location, and duplicate-avoidance/physical attestation. New rows are simple individual inventory lines (optional standalone part reference), not nested packaging, serialized or regulated stock. A single explicit Pick & stage all action is available for ordinary nonserialized, exception-free allocations; verified pickup/signature/custody posting and POD remain separate.
+
+## Verification
+- Actual source WR read-only readiness rechecked: ten eligible express candidates, no hard receipt blockers.
+- Rollback integration harness cr_express_qa.sql verified partial receiving on an open WR with unrelated drafts and optional commercial data, exact count, correct balance/reservation, repeated request idempotency, direct stock/ownership protection, mixed-regime/held/unfinished rejection, combined picking/staging, signature and release deduction, later WR completion with no duplicate posting, new receipt creation and protection, tenant isolation.
+- Existing CR allocator/visit and FTZ custody regression passed. JS syntax and CR order model checks passed. No stock was actually posted from the production WR during audit.
+- New verification marker table has organization-scoped select RLS, no authenticated direct inserts or updates, no anonymous access. RPCs retain membership validation. Existing security advisor warnings are not a platform-wide certification.
+- Interactive browser and hardware workflow still need real operator validation. Express route does not resolve historical UOM/balance discrepancies, create a master SKU, accept unfinished placeholders, or bypass regulated admission/disposition.
