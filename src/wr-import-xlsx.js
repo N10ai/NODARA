@@ -9,7 +9,7 @@ const richText=node=>nodes(node,'t').filter(x=>!x.closest?.('rPh')).map(x=>x.tex
 const colIndex=ref=>{const letters=String(ref||'').match(/^[A-Z]+/i)?.[0]||'';let idx=0;for(const c of letters.toUpperCase())idx=idx*26+c.charCodeAt(0)-64;return idx-1};
 const rowIndex=ref=>Number(String(ref||'').match(/\d+$/)?.[0]||0);
 const zeroFormat=fmt=>/^0{2,30}$/.test(fmt||'')?fmt.length:0;
-export async function openExcel(file,{Zip=globalThis.JSZip}={}){
+export async function openExcel(file,{Zip=globalThis.JSZip,excelDates=false}={}){
  if(!Zip)throw Error('Excel reader is still loading. Try again or export the sheet as CSV.');
  if(file.size>8*1024*1024)throw Error('Maximum Excel file size is 8 MB. Export the relevant sheet as CSV or split the workbook.');
  const zip=await Zip.loadAsync(await file.arrayBuffer());let total=0;
@@ -20,7 +20,7 @@ export async function openExcel(file,{Zip=globalThis.JSZip}={}){
  if(!sheets.length)throw Error('No readable worksheets found.');
  const sharedPath=[...byId.values()].find(x=>/sharedStrings\.xml$/i.test(x)),stylesPath=[...byId.values()].find(x=>/styles\.xml$/i.test(x));
  const shared=sharedPath?nodes(await xml(zipPath('xl/workbook.xml',sharedPath)),'si').map(richText):[];
- let styleWidths=[];if(stylesPath){const styles=await xml(zipPath('xl/workbook.xml',stylesPath));const fmts=new Map(nodes(styles,'numFmt').map(x=>[x.getAttribute('numFmtId'),x.getAttribute('formatCode')]));styleWidths=nodes(one(styles,'cellXfs')||styles,'xf').map(x=>zeroFormat(fmts.get(x.getAttribute('numFmtId'))))}
+ const date1904=['1','true'].includes(one(book,'workbookPr')?.getAttribute('date1904'));let styleWidths=[],dateStyles=[];if(stylesPath){const styles=await xml(zipPath('xl/workbook.xml',stylesPath));const fmts=new Map(nodes(styles,'numFmt').map(x=>[x.getAttribute('numFmtId'),x.getAttribute('formatCode')]));const xfs=nodes(one(styles,'cellXfs')||styles,'xf');styleWidths=xfs.map(x=>zeroFormat(fmts.get(x.getAttribute('numFmtId'))));dateStyles=xfs.map(x=>{const id=Number(x.getAttribute('numFmtId'));const raw=fmts.get(String(id))||'';return [14,15,16,17,22,27,28,29,30,31,34,35,36,50,51,52,53,54,55,56,57,58].includes(id)||/(?:y{2,4}|d{1,4})/i.test(raw.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,''))})}
  return{names:sheets.map(x=>x.name),async read(index=0){const sh=sheets[index];if(!sh)throw Error('Choose a worksheet.');const doc=await xml(sh.path),matrix=[],warnings=[];let formulas=0,uncached=0,cellErrors=0;
   const rows=nodes(one(doc,'sheetData')||doc,'row');let previous=0;
   for(const row of rows){const position=Number(row.getAttribute('r'))||previous+1;previous=position;const vals=[];let next=0;
@@ -30,7 +30,7 @@ export async function openExcel(file,{Zip=globalThis.JSZip}={}){
     else if(kind==='inlineStr')value=richText(one(cell,'is')||cell);
     else if(kind==='e'){cellErrors++;value='[Excel error: '+v+']'}
     else if(kind==='b')value=v==='1'?'TRUE':'FALSE';
-    else{value=v;const width=styleWidths[Number(cell.getAttribute('s')||0)]||0;if(width&&/^\d+$/.test(v))value=v.padStart(width,'0')}
+    else{value=v;const width=styleWidths[Number(cell.getAttribute('s')||0)]||0;if(excelDates&&kind==='n'&&dateStyles[Number(cell.getAttribute('s')||0)]&&/^\d+(?:\.\d+)?$/.test(v)&&Number(v)>60&&Number(v)<100000){const epoch=Date.UTC(date1904?1904:1899,date1904?0:11,date1904?1:30);value=new Date(epoch+Math.floor(Number(v))*86400000).toISOString().slice(0,10)}else if(width&&/^\d+$/.test(v))value=v.padStart(width,'0')}
     if(value!==''){if(idx<0||idx>=MAX_COLS)throw Error('Worksheet contains data beyond 120 columns. Copy the relevant columns only.');if(position>MAX_ROWS)throw Error('Worksheet exceeds 1,000 data rows. Split it or copy the relevant rows.');vals[idx]=value}
    }
    if(vals.some(x=>String(x??'').trim())){while(matrix.length<position-1)matrix.push([]);matrix[position-1]=Array.from({length:vals.length},(_,i)=>vals[i]??'')}
