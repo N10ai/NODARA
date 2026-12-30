@@ -1,4 +1,4 @@
-import {FTZ_FIELDS,mapFTZ,validateFTZRow,zone,csvText,parseDelimited,sheetAt} from './ftz-import-model.js?v=20261228-ftzcore1';
+import {FTZ_FIELDS,mapFTZ,validateFTZRow,zone,decimal,csvText,parseDelimited,sheetAt} from './ftz-import-model.js?v=20261228-ftzcore1';
 export {csvText,parseDelimited,sheetAt};
 const clean=v=>String(v??'').trim();
 const norm=v=>clean(v).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -13,6 +13,15 @@ export const BOOK_FIELDS=[
  {key:'ptt',label:'PTT reference',aliases:['ptt','ptt number','ptt #','permit to transfer']},
  {key:'warehouse_receipt',label:'External warehouse receipt',aliases:['wr','wr number','warehouse receipt','receipt number']},
  {key:'history_ref',label:'Prior history / tally reference',aliases:['history','history reference','tally reference']},
+ {key:'hts_description',label:'HTS description',aliases:['tariff description','classification description']},
+ {key:'manufacturer_name',label:'Manufacturer name',aliases:['supplier manufacturer','manufacturer name']},
+ {key:'manufacturer_address',label:'Manufacturer address',aliases:['manufacturer address']},
+ {key:'so',label:'Sales order / SO',aliases:['so','sales order','sales order number']},
+ {key:'unit_weight',label:'Weight per inventory unit',aliases:['unit weight','weight per unit','weight each','unit mass']},
+ {key:'weight_uom',label:'Unit weight UOM',aliases:['weight uom','weight unit','mass unit','weight units']},
+ {key:'weight_type',label:'Unit weight basis',aliases:['weight type','weight basis','gross or net']},
+ {key:'tally_in_reference',label:'Tally-in reference',aliases:['tally in','tally in reference','tally-in number']},
+
 ];
 const alias=new Map();for(const f of BOOK_FIELDS)for(const val of [f.key,f.label,...(f.aliases||[])])if(!alias.has(norm(val)))alias.set(norm(val),f.key);
 export function mapBook(headers){
@@ -42,7 +51,10 @@ export function normalizeBook(sheet,mapping,defaults={}){
   const validated=validateFTZRow({...raw,zone_status:''},{numberFormat:defaults.numberFormat||'dot',sourceRow:item.line});
   const row={...validated.row,admission_number:a,source_line:source,admission_date:bookDate(raw.admission_date),customer:clean(raw.customer),zone_site:clean(raw.zone_site),zone_status:zone(zoneRaw)||'UNKNOWN'};
   delete row.source_row;delete row.package_type;
-  for(const k of ['package_type','source_reference','cbp_reference','ptt','warehouse_receipt','history_ref'])if(clean(raw[k]))row.details[k]=clean(raw[k]);
+  for(const k of ['package_type','source_reference','cbp_reference','ptt','warehouse_receipt','history_ref','hts_description','manufacturer_name','manufacturer_address','so','tally_in_reference'])if(clean(raw[k]))row.details[k]=clean(raw[k]);
+  if(clean(raw.unit_weight)){const w=decimal(raw.unit_weight,defaults.numberFormat||'dot');if(w===null||!Number.isFinite(Number(w))||Number(w)<0||Number(w)>1e12)validated.errors.push('Invalid unit weight');else row.details.unit_weight=w;}
+  if(clean(raw.weight_uom)){const u=clean(raw.weight_uom).toUpperCase();const aliases={KGS:'KG',LBS:'LB',KILOGRAMS:'KG',POUNDS:'LB',GRAMS:'G',OUNCES:'OZ'};row.details.weight_uom=aliases[u]||u;if(!['KG','LB','G','OZ'].includes(row.details.weight_uom))validated.errors.push('Weight UOM must be KG, LB, G or OZ');}
+  if(clean(raw.weight_type)){const w=clean(raw.weight_type).toUpperCase();if(!['GROSS','NET','UNKNOWN'].includes(w))validated.errors.push('Weight basis must be Gross, Net or Unknown');else row.details.weight_type=w;}
   if(!a)validated.errors.push('Admission number required');
   if(!row.admission_date)validated.errors.push('Valid admission date required (YYYY-MM-DD or US M/D/YYYY)');
   if(zoneRaw&&zoneRaw.toUpperCase()!=='UNKNOWN'&&!zone(zoneRaw))validated.errors.push('Unrecognized zone status');
@@ -62,5 +74,5 @@ export function normalizeBook(sheet,mapping,defaults={}){
  if(defaults.autoLine&&rows.some(x=>x.row.source_line.startsWith('ROW-')))warnings.push('Generated line IDs depend on row order. Reimport the original order or use stable source line IDs.');
  return {rows:valid,errors,warnings,admissions:new Set(valid.map(r=>r.admission_number)).size};
 }
-export const REPORT_FIELDS=['admission_number','source_line','admission_date','customer','zone_site','zone_status','part_number','description','quantity','uom','opening','receipts','removals','adjustment_plus','adjustment_minus','closing','last_count_date','last_count_quantity','count_variance','needs_review','lot_number','uin','hts','origin','manufacturer_id','unit_value','line_value','currency','value_reference','invoice','po','inbond','entry_number','bill_number','source_reference','cbp_reference','ptt','warehouse_receipt','history_ref','notes','source_file','custom'];
+export const REPORT_FIELDS=['admission_number','source_line','admission_date','customer','zone_site','zone_status','part_number','description','quantity','uom','opening','receipts','removals','adjustment_plus','adjustment_minus','closing','last_count_date','last_count_quantity','count_variance','needs_review','lot_number','uin','hts','origin','manufacturer_id','unit_value','line_value','currency','value_reference','invoice','po','inbond','entry_number','bill_number','source_reference','cbp_reference','ptt','warehouse_receipt','history_ref','hts_description','manufacturer_name','manufacturer_address','so','unit_weight','weight_uom','weight_type','tally_in_reference','serial_number','package_type','document_line','notes','source_file','custom'];
 export const flatBook=r=>({...r.details,...r,custom:r.details?.custom||{}});
