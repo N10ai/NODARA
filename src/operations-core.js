@@ -45,11 +45,11 @@ export async function openTransportOrders(type='ALL'){
 }
 async function openTransportOrder(id,initialTab='overview'){
  window.nodaraSetActive?.('ops_pickups');
- try{const m=await import('./transport-order-detail.js?v=20261229-to2');return await m.openTransportOrderDetail(id,{back:()=>openTransportOrders(),edit:(r,em)=>editTransportOrder(r,em)},initialTab)}catch(e){console.error(e);main.innerHTML=`<div class="notice warning"><b>Transport Order cannot open.</b> ${esc(e.message||e)} <button id="to-retry">Retry</button> <button id="to-list">Back</button></div>`;document.getElementById('to-retry').onclick=()=>openTransportOrder(id,initialTab);document.getElementById('to-list').onclick=()=>openTransportOrders()}
+ try{const m=await import('./transport-order-detail.js?v=20261229-toplan1');return await m.openTransportOrderDetail(id,{back:()=>openTransportOrders(),edit:(r,em,tab)=>editTransportOrder(r,em,tab)},initialTab)}catch(e){console.error(e);main.innerHTML=`<div class="notice warning"><b>Transport Order cannot open.</b> ${esc(e.message||e)} <button id="to-retry">Retry</button> <button id="to-list">Back</button></div>`;document.getElementById('to-retry').onclick=()=>openTransportOrder(id,initialTab);document.getElementById('to-list').onclick=()=>openTransportOrders()}
 }
-async function editTransportOrder(r,em){
+async function editTransportOrder(r,em,initialTab='route'){
  if(r&&['DELIVERED','COMPLETED','CANCELLED','VOID','CLOSED'].includes(String(r.status).toUpperCase()))return openTransportOrder(r.id);
- try{const m=await import('./transport-order-editor.js?v=20261229-to2');return await m.editTransportOrder(r,em)}catch(err){console.error(err);main.innerHTML=`<div class="notice warning"><b>Transport Order editor could not open.</b><br>${esc(err?.message||err)}</div>`}
+ try{const m=await import('./transport-order-editor.js?v=20261229-toplan1');return await m.editTransportOrder(r,em,initialTab)}catch(err){console.error(err);main.innerHTML=`<div class="notice warning"><b>Transport Order editor could not open.</b><br>${esc(err?.message||err)}</div>`}
 }
 
 window.nodaraOperations={shipments:openShipments,transportOrders:openTransportOrders,openTransportOrder,openShipment};
