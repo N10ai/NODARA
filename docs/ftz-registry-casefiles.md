@@ -1,0 +1,9 @@
+# Standalone FTZ Registry — workflow and safeguards
+
+- Admissions open as case files. Navigate to merchandise, documents/photos, records, withdrawals, tallies, ledger, period reports, and discrepancies. Case- and merchandise-level evidence is stored through the canonical document repository.
+- Create a withdrawal in the registry or admission case, select goods by admission/SKU/customer, enter partial or full amounts, and post once. A single database transaction writes ledger events; any invalid line or overdraw rolls back the entire transaction.
+- Create tally-in against the original admitted amount. Create tally-out from a posted withdrawal against its allocated quantities. Print blank count sheets; record observations, per-line notes, and exceptions. Reviews explain or mark discrepancies reported; they do not silently modify inventory. Adjustments remain separate ledger events.
+- Merchandise entry defaults to SKU, description, quantity and UOM. Choose saved part information, or prior FTZ entries. Only reusable descriptive/customs fields are copied automatically; prior values, UINs, lots, invoices, transaction references, and quantities are not copied. Open grouped optional details. The bulk paste/CSV/XLSX import remains available.
+- A removed admission is excluded from active book balance but preserves its case, transactions and evidence. Restore it to resume. This registry does not create or load physical WR or CR cargo.
+- CSV and print-to-PDF are working operational reports, not a certification or customs filing. Review completeness and the applicable regulatory procedure before submission to CBP.
+- Verification: authenticated rollback-only synthetic tests of multi-line withdrawal, tally-in/out, discrepancies, report pagination, and atomic overdraw rejection; model import and reusable-default tests. Browser automation requires Playwright Chromium. 
