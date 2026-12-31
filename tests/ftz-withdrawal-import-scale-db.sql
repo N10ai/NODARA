@@ -1,0 +1,22 @@
+begin;
+select set_config('request.jwt.claim.sub',user_id::text,true),set_config('nodara.test_org',organization_id::text,true) from public.organization_members limit 1;
+set local role authenticated;
+do $$ declare o uuid:=current_setting('nodara.test_org')::uuid; a text:='QA-WD-SCALE-'||gen_random_uuid(); w text:='QA-SCALE-'||gen_random_uuid(); d date:=(now() at time zone 'America/New_York')::date-1; b jsonb; rows jsonb; p jsonb; t timestamptz; ms numeric; begin
+ select jsonb_agg(jsonb_build_object('admission_number',a,'source_line',i::text,'admission_date',d,'zone_status','PF','part_number','S'||i,'description','QA','quantity','10','uom','EA','details','{}'::jsonb)) into b from generate_series(1,1000)i;
+ perform public.nodara_ftz_book_import(o,b,'rollback-scale');
+ select jsonb_agg(jsonb_build_object('operation_number',w||'-'||(i/20)::text,'operation_date',d,'admission_number',a,'source_line',i::text,'quantity','1','uom','EA')) into rows from generate_series(1,1000)i;
+ t:=clock_timestamp();p:=public.nodara_ftz_book_withdrawal_preview(o,rows);ms:=extract(epoch from clock_timestamp()-t)*1000;
+ if p->>'new'<>'1000' or p->>'problems'<>'0' then raise exception '1,000-line preview incorrect';end if;
+ perform set_config('nodara.qa_preview_ms',round(ms)::text,true);
+ select jsonb_agg((r-'source_line')||jsonb_build_object('part_number','S'||ord)) into rows from jsonb_array_elements(rows) with ordinality x(r,ord);
+ t:=clock_timestamp();p:=public.nodara_ftz_book_withdrawal_preview(o,rows);ms:=extract(epoch from clock_timestamp()-t)*1000;
+ if p->>'new'<>'1000' or p->>'problems'<>'0' then raise exception '1,000-line SKU preview incorrect';end if;
+ perform set_config('nodara.qa_sku_ms',round(ms)::text,true);
+ select jsonb_agg(r||jsonb_build_object('matched_line_id',p->'rows'->(ord::int-1)->>'line_id')) into rows from jsonb_array_elements(rows) with ordinality x(r,ord);
+ t:=clock_timestamp(); p:=public.nodara_ftz_book_import_withdrawals(o,rows,'qa-scale.xlsx');ms:=extract(epoch from clock_timestamp()-t)*1000;
+ if p->>'added'<>'1000' then raise exception '1,000-line import incorrect %',p;end if;
+ perform set_config('nodara.qa_commit_ms',round(ms)::text,true);
+ p:=public.nodara_ftz_book_import_withdrawals(o,rows,'qa-scale.xlsx');if p->>'skipped'<>'1000' or p->>'added'<>'0' then raise exception 'Repeat import incorrect %',p;end if;
+ end $$;
+select current_setting('nodara.qa_preview_ms') as exact_ms, current_setting('nodara.qa_sku_ms') as sku_ms,current_setting('nodara.qa_commit_ms') as commit_ms,'PASS: 1,000-line historical withdrawal preview, commit and repeat; rollback only' result;
+rollback;
