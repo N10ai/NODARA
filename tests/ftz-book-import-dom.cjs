@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{JSDOM}=require('jsdom');
+(async()=>{
+ const dom=new JSDOM('<main></main>',{url:'http://localhost'});global.document=dom.window.document;global.Option=dom.window.Option;
+ const models={...await import('../src/ftz-book-model.js'),...await import('../src/ftz-import-workflow-model.js')};
+ const profiles=[],imported=[];let checks=0;
+ class Q{select(){return this}eq(k,v){if(k==='id')this.id=v;return this}order(){return this}limit(){return this}single(){this.one=true;return this}update(v){this.patch=v;return this}insert(v){const r={...v,id:'p'+profiles.length};profiles.push(r);this.created=r;return this}then(ok,bad){if(this.patch){this.created=profiles.find(p=>p.id===this.id);Object.assign(this.created,this.patch)}return Promise.resolve({data:this.one?this.created:[...profiles]}).then(ok,bad)}}
+ const supabase={from:()=>new Q(),rpc:async(n,a)=>{assert.equal(n,'nodara_ftz_book_import_preview');checks++;const rows=a.p_rows.map((r,i)=>({row_index:i+1,status:r.quantity==='99'?'CONFLICT':'NEW',differences:r.quantity==='99'?['quantity']:[]}));return {data:{rows,new:rows.filter(x=>x.status==='NEW').length,identical:0,conflicts:rows.filter(x=>x.status==='CONFLICT').length,invalid:0}}}};
+ global.__mock={...models,supabase,openExcel:()=>{throw Error('Not tested')}};
+ const src=fs.readFileSync(path.resolve(__dirname,'../src/ftz-book-import.js'),'utf8').replace(/^import .*$/gm,'');
+ const {openBookImport}=await import('data:text/javascript;base64,'+Buffer.from('const {supabase,BOOK_FIELDS,mapBook,normalizeBook,parseDelimited,sheetAt,makeProfile,applyProfile,carryAdmissionHeaders,exactUnitTotals,suspectBalanceHeaders,assertContext,detectHeader,prepareSheet,openExcel}=globalThis.__mock;\n'+src).toString('base64'));
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const field=(id,l,v='',attrs='')=>'<label><span>'+esc(l)+'</span><input id="'+id+'" value="'+esc(v)+'" '+attrs+'></label>';
+ const select=(id,l,opts,v)=>'<label>'+esc(l)+'<select id="'+id+'">'+opts.map(([k,n])=>'<option value="'+esc(k)+'" '+(String(v)===String(k)?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>';
+ const modal=(t,s,body)=>{const d=document.createElement('dialog');d.open=true;d.innerHTML=body;document.body.append(d);return {d,$:q=>d.querySelector(q),close:()=>d.remove()}};
+ const table=(cols,rs,opt={})=>'<table><tbody>'+rs.map(r=>'<tr>'+cols.map(c=>'<td>'+(c.render?c.render(r):esc(r[c.key]))+'</td>').join('')+(opt.rowAction?'<td>'+opt.rowAction(r)+'</td>':'')+'</tr>').join('')+'</tbody></table>';
+ const h={esc,field,select,modal,table,section:(a,b)=>'<h3>'+esc(a)+'</h3><p>'+esc(b)+'</p>',info:x=>'<p>'+esc(x)+'</p>',empty:esc,errorBox:x=>'<p role="alert">'+esc(x)+'</p>',metric:(a,b)=>'<span>'+esc(a)+': '+esc(b)+'</span>',chip:esc,dl:()=>{},runButton:(b,fn,err)=>async()=>{if(b.disabled)return;b.disabled=true;try{await fn()}catch(e){err(e)}finally{if(b.isConnected)b.disabled=false}}};
+ openBookImport({org:'O1',h,context:null,catalog:null,onImport:async(rows,source,d,close)=>{imported.push({rows,source});close()}});
+ const q=s=>document.querySelector(s),fill=(s,v)=>{const e=q(s);assert.ok(e,s);e.value=v;},click=async(s,delay=20)=>{assert.ok(q(s),s);q(s).click();await new Promise(r=>setTimeout(r,delay))};
+ fill('[data-paste]','Admission,Line,Date,SKU,Qty,UOM\nA,001,2026-12-01,00001,-1,EA\nA,002,2026-12-01,00002,99,EA');
+ await click('[data-read]');assert.equal(q('[data-import-panel="mapping"]').hidden,false);
+ fill('#book-profile-name','Standard Magaya');await click('[data-save-profile]');assert.equal(profiles.length,1);assert.ok(profiles[0].metadata.mapping_profile);
+ await click('[data-remove-profile]');await click('[data-remove]');assert.equal(profiles[0].active,false);assert.equal(q('#book-profile').value,'');
+ await click('[data-next-step]');assert.match(q('[data-review]').textContent,/Rows needing correction: 1/);assert.equal(q('[data-save]').disabled,true);
+ await click('[data-edit-source="2"]');fill('#book-cell-4','4');await click('[data-correct]',260);
+ assert.match(q('[data-preflight]').textContent,/Conflicts \/ invalid: 1/);assert.equal(q('[data-save]').disabled,true);
+ await click('[data-edit-source="3"]');fill('#book-cell-4','5');await click('[data-correct]',260);
+ assert.match(q('[data-preflight]').textContent,/New lines: 2/);assert.equal(q('[data-save]').disabled,false);
+ await click('[data-save]');assert.equal(imported.length,1);assert.deepEqual(imported[0].rows.map(x=>x.quantity),['4','5']);assert.equal(imported[0].rows[0].part_number,'00001');assert.ok(checks>=2);
+ console.log('PASS FTZ import DOM: staged mapping, saved profile, source row corrections, conflict prevention, preflight and import');
+})().catch(e=>{console.error(e);process.exit(1)});
