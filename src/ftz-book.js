@@ -4,6 +4,7 @@ import {createBookOperations,printBook} from './ftz-book-operations.js?v=2026123
 import {createBookCase} from './ftz-book-case.js?v=20261230-ftzrefs1';
 import {mountQuickRows,DETAIL_KEYS,DETAIL_GROUPS,LINE_KEYS} from './ftz-book-line-editor.js?v=20261230-ftzrefs1';
 import {createReferenceCatalog} from './ftz-reference-catalog.js?v=20261230-ftzrefs1';
+import {createInbondWorkspace} from './ftz-book-inbonds.js?v=20261230-ftzmonitor1';
 import {openExcel} from './wr-import-xlsx.js?v=20261229-bookdates1';
 
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -23,9 +24,9 @@ export async function renderBook(s,org,h){
  const call=(b,fn,host)=>b.onclick=runButton(b,fn,e=>error(host,e));
  const qty=(v,u)=>esc(number(v)+' '+u);
  const label=(k,v)=>'<div><small>'+esc(k)+'</small><b>'+esc(v||'—')+'</b></div>';
- const views=[['admissions','Admissions'],['inventory','Inventory detail'],['sku','By SKU'],['withdrawals','Withdrawals'],['tallies','Tallies'],['discrepancies','Discrepancies'],['ledger','Movement ledger'],['reports','Reports'],['review','Data review'],['archive','Removed']];
+ const views=[['admissions','Admissions'],['inbonds','In-bonds'],['inventory','Inventory detail'],['sku','By SKU'],['withdrawals','Withdrawals'],['tallies','Tallies'],['discrepancies','Discrepancies'],['ledger','Movement ledger'],['reports','Reports'],['review','Data review'],['archive','Removed']];
  let view='admissions',context=null;
- s.body.innerHTML=`<div class="fc-banner"><div class="fc-banner-icon">▤</div><div><b>FTZ regulatory register</b><small>Track FTZ merchandise independently of domestic warehouse stock. Warehouse-linked FTZ records remain available in their original workspace.</small></div></div>
+ s.body.innerHTML=`<div class="fc-banner"><div class="fc-banner-icon">▤</div><div><b>FTZ regulatory register</b><small>Track FTZ merchandise independently of domestic warehouse stock. Warehouse-linked FTZ records remain available in their original workspace.</small></div><button class="fb-ib-banner-action" data-ib-banner>In-bond monitoring ›</button></div>
  <nav class="fc-tabs fc-record-tabs" data-book-tabs>${views.map(([k,l])=>'<button data-book-view="'+k+'" class="'+(k===view?'active':'')+'">'+esc(l)+'</button>').join('')}</nav>
  <article class="fc-panel"><div data-book-context></div><div class="fc-actions" style="margin-bottom:12px"><button data-manual>＋ Admission / cargo</button><button class="fc-primary" data-book-import>↑ Import</button><button data-reference-library title="Manufacturers, HTS, facilities, parties and more">Saved data</button><button class="fc-primary" data-new-withdrawal hidden>＋ Withdrawal</button><button class="fc-primary" data-new-tallyin hidden>＋ Tally-in</button><button data-new-tallyout hidden>＋ Tally-out</button></div>
  <div class="fc-fields fc-report-fields" data-book-fields><div data-report-date>${field('book-from','Period start',today().slice(0,4)+'-01-01','type="date"')}</div><div data-report-date>${field('book-end','Through date',today(),'type="date"')}</div>${field('book-search','Search','','placeholder="Admission, SKU, invoice, customer…"')}${select('book-scope','Show',[['all','All lines'],['open','Open balances only']],'all')}</div>
@@ -37,22 +38,23 @@ export async function renderBook(s,org,h){
  const catalog=createReferenceCatalog({org,h});
  const caseUI=createBookCase({org,h,fetchLines:fetch,onNavigate:(v,c)=>changeView(v,c),onOperation:(k,c)=>ops.create(k,c),onAdd:()=>manualDialog()});
  const ops=createBookOperations({org,h,catalog,fetchLines:fetch,onChange:(v,c)=>changeView(v,c),onDocuments:(...args)=>caseUI.openEvidence(...args)});
+ const inbonds=createInbondWorkspace({org,h,catalog,caseId:caseUI.caseId,onNavigate:(v,c)=>changeView(v,c)});
  const lineCols=[{label:'Admission / line',render:r=>'<button class="fc-link" data-line="'+esc(r.id)+'">'+esc(r.admission_number)+'</button><small>'+esc(r.source_line+' · '+r.admission_date)+'</small>'},{label:'Customer / zone',render:r=>esc(r.customer||'Not recorded')+'<small>'+esc([r.zone_site,r.zone_status].filter(Boolean).join(' · '))+'</small>'},{label:'SKU / description',render:r=>'<b>'+esc(r.part_number||'—')+'</b><small>'+esc(r.description||'')+'</small>'},{label:'Admitted',render:r=>qty(r.quantity,r.uom)},{label:'Opening',render:r=>qty(r.opening,r.uom)},{label:'Out',render:r=>qty(r.removals,r.uom)},{label:'Closing',render:r=>'<b>'+qty(r.closing,r.uom)+'</b>'},{label:'Review',render:r=>(r.needs_review?chip('Missing fields','warn'):chip('Recorded','ok'))+(Number(r.count_variance)?'<small>Count difference: '+qty(r.count_variance,r.uom)+'</small>':'' )}];
  const groupCols=[{label:'Admission',render:r=>'<button class="fc-link" data-group="'+esc(r.admission_number)+'">'+esc(r.admission_number)+'</button><small>'+esc(r.admission_date)+'</small>'},{label:'Customer',key:'customer'},{label:'Zone status',key:'zone_status'},{label:'Cargo lines',key:'line_count'},{label:'Open lines',key:'open_lines'},{label:'Review',render:r=>r.review_count?chip(r.review_count+' missing fields','warn'):chip('Recorded','ok')}];
  const ledgerCols=[{label:'Date',key:'event_date'},{label:'Admission / line',render:r=>esc(r.admission_number)+'<small>'+esc(r.source_line)+'</small>'},{label:'SKU',key:'part_number'},{label:'Movement',render:r=>chip(r.kind==='ADMISSION'?'Admission':movementName(r.kind))},{label:'Quantity',render:r=>qty(r.quantity,r.uom)},{label:'Balance impact',render:r=>qty(r.delta,r.uom)},{label:'Reference',key:'reference'},{label:'Notes',key:'notes'}];
  const skuCols=columns(['part_number','description','customer','zone_status','uom','line_count','receipts','removals','adjustment_plus','adjustment_minus','closing']);
- function changeView(v,ctx=null){view=v;context=ctx;$('#book-search').value='';$('#book-scope').value='all';return refresh()}
+ function changeView(v,ctx=null){clearTimeout(timer);if(view==='inbonds'&&v!=='inbonds')monitorBadge();view=v;context=ctx;$('#book-search').value='';$('#book-scope').value='all';return refresh()}
  function archiveDialog(r,restore=false){
   const archived=!!r.archive_batch,numberValue=r.admission_number;
   const {d,$:q,close}=modal(restore?'Restore admission':'Remove admission',numberValue,`<p class="fc-info">${restore?'Restore the original documentary balances and movement history. An active version with this number must first be removed.':'Remove this entire admission from active documentary inventory and reports. All lines, counts and transactions remain in Removed and can be restored. No WR or physical stock is changed.'}</p>${field('book-confirm','Type admission number to confirm','','autocomplete="off"')}${field('book-reason','Reason',restore?'Restore previous record':'Test reset / correction')}<div data-error></div><footer class="fc-dialog-actions"><button data-cancel>Cancel</button><button class="fc-primary" data-save>${restore?'Restore':'Confirm removal'}</button></footer>`);
   q('[data-cancel]').onclick=close;call(q('[data-save]'),async()=>{const typed=q('#book-confirm').value.trim(),reason=q('#book-reason').value.trim();if(typed!==numberValue||!reason)throw Error('Enter the exact admission number and a reason.');await rpc('nodara_ftz_book_archive',{p_organization_id:org,p_admission_number:numberValue,p_confirmation:typed,p_reason:reason,p_batch:restore?r.archive_batch:null});close();changeView(restore?'admissions':'archive')},q('[data-error]'));
  }
- const caseViews=[['summary','Summary'],['inventory','Merchandise'],['withdrawals','Withdrawals'],['tallies','Tallies'],['documents','Documents & photos'],['records','Records'],['ledger','Ledger'],['reports','Reports'],['discrepancies','Discrepancies']];
+ const caseViews=[['summary','Summary'],['inventory','Merchandise'],['inbonds','In-bonds'],['withdrawals','Withdrawals'],['tallies','Tallies'],['documents','Documents & photos'],['records','Records'],['ledger','Ledger'],['reports','Reports'],['discrepancies','Discrepancies']];
  const special=new Set(['summary','documents','records','withdrawals','tallies','discrepancies']);
  function syncControls(){
   s.body.querySelectorAll('[data-book-view]').forEach(b=>b.classList.toggle('active',!context&&b.dataset.bookView===view));
   s.body.querySelectorAll('[data-report-date]').forEach(b=>b.hidden=!['reports','ledger','withdrawals','tallies','discrepancies'].includes(view));
-  const archived=view==='archive'||!!context?.archive_batch,caseStatic=['summary','documents','records'].includes(view),addable=['admissions','inventory'].includes(view)&&!archived;
+  const archived=view==='archive'||!!context?.archive_batch,caseStatic=['summary','documents','records','inbonds'].includes(view),addable=['admissions','inventory'].includes(view)&&!archived;
   $('[data-manual]').hidden=!addable;$('[data-book-import]').hidden=!addable;
   $('[data-new-withdrawal]').hidden=archived||view!=='withdrawals';$('[data-new-tallyin]').hidden=archived||view!=='tallies';$('[data-new-tallyout]').hidden=archived||view!=='tallies';
   $('[data-book-fields]').hidden=caseStatic;$('[data-book-toolbar]').hidden=caseStatic;
@@ -65,6 +67,7 @@ export async function renderBook(s,org,h){
   const me=++token;err.innerHTML='';for(const b of [$('[data-book-export]'),$('[data-book-events]'),$('[data-book-print]')])b.disabled=true;
   try{
    syncControls();if(newQuery)params=getParams();const p=params;target.innerHTML=empty('Loading '+currentLabel().toLowerCase()+'…');const safe=()=>s.alive()&&me===token;
+   if(view==='inbonds')return await inbonds.display(target,context,safe);
    if(view==='summary'&&context)return await caseUI.summary(target,context,safe);
    if(view==='documents'&&context)return await caseUI.documents(target,context,safe);
    if(view==='records'&&context)return await caseUI.records(target,context,off,safe,x=>refresh(x,false));
@@ -161,5 +164,9 @@ export async function renderBook(s,org,h){
   const {d,$:q,close}=modal('Record movement / count',r.admission_number+' · '+r.source_line,`<div class="fc-info">Original admitted: ${esc(number(r.quantity)+' '+r.uom)} · Closing for selected report: ${esc(number(r.closing)+' '+r.uom)}. A count does not change the balance.</div><div class="fc-fields">${select('book-m-kind','Movement type',movementChoices.filter(x=>x[0]!=='OUT'),'COUNT')}${field('book-m-date','Effective date',today(),'type="date"')}${field('book-m-qty','Quantity ('+r.uom+')','','inputmode="decimal"')}${field('book-m-ref','Withdrawal / count / adjustment reference','','placeholder="7512, 7501, CR, count reference…"')}</div><label class="fc-field"><span>Notes / reason (required for adjustments)</span><textarea id="book-m-notes" rows="3"></textarea></label><div data-error></div><footer class="fc-dialog-actions"><button data-cancel>Cancel</button><button data-save class="fc-primary">Record</button></footer>`);
   q('[data-cancel]').onclick=close;call(q('[data-save]'),async()=>{const kind=q('#book-m-kind').value,day=bookDate(q('#book-m-date').value),v=text(q('#book-m-qty').value),ref=text(q('#book-m-ref').value),notes=text(q('#book-m-notes').value);if(!day||!ref||!/^\d+(?:\.\d{1,6})?$/.test(v)||!Number.isFinite(Number(v))||Number(v)<0||kind!=='COUNT'&&Number(v)===0)throw Error('Enter a valid date, positive quantity (zero allowed for counts), and reference.');if(kind.startsWith('ADJUST')&&!notes)throw Error('Enter the correction reason.');checked(await supabase.from('ftz_book_events').insert({organization_id:org,line_id:r.id,event_date:day,kind,quantity:v,reference:ref,notes}));close();await refresh()},q('[data-error]'));
  }
+ $('[data-ib-banner]').onclick=()=>changeView('inbonds');
+ // Load a lightweight attention summary independently; never delay admission navigation.
+ async function monitorBadge(){try{const r=await rpc('nodara_ftz_book_inbonds_page',{p_organization_id:org,p_scope:'attention',p_limit:1});if(s.alive()){const b=$('[data-ib-banner]');b.textContent=r.total?number(r.total)+' in-bonds need attention ›':'In-bond monitoring ›';b.classList.toggle('fb-ib-attention',!!r.total)}}catch{/* Monitoring remains accessible via the tab. */}}
+ monitorBadge();
  await refresh();
 }
