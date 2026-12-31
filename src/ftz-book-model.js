@@ -3,9 +3,9 @@ export {csvText,parseDelimited,sheetAt};
 const clean=v=>String(v??'').trim();
 const norm=v=>clean(v).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 export const BOOK_FIELDS=[
- {key:'admission_number',label:'Admission number',aliases:['ftz admission no','admission no','zone admission number','214 #','214','ftz admission number','cbp admission number']},
- {key:'source_line',label:'Admission line / unique source ID',aliases:['line','line #','line no','line number','admission line','admission line number','214 line','item line','line id','source line','detail line']},
- {key:'admission_date',label:'Admission date',aliases:['date','admitted date','date admitted','date of admission','admission dt','214 date','receipt date']},
+ {key:'admission_number',label:'Admission number',aliases:['ftz admission no','admission no','zone admission number','214 #','214','ftz admission number','cbp admission number','admission reference','admission id','ftz admission #','admission nbr','zone admission #']},
+ {key:'source_line',label:'Admission line / unique source ID',aliases:['line','line #','line no','line number','admission line','admission line number','214 line','item line','line id','source line','detail line','line item','line item number','line nbr','item sequence']},
+ {key:'admission_date',label:'Admission date',aliases:['date','admitted date','date admitted','date of admission','admission dt','214 date','receipt date','admission dt','admit date','admitted on']},
  {key:'customer',label:'Customer / owner',aliases:['customer name','customer','owner','client','consignee','account']},
  {key:'zone_site',label:'Zone site',aliases:['site','ftz site','zone','zone number','zone id','zone site number']},
  ...FTZ_FIELDS.filter(f=>f.key!=='admission_number'),
@@ -72,7 +72,7 @@ export function normalizeBook(sheet,mapping,defaults={}){
  const valid=rows.filter(x=>!x.errors.length).map(x=>x.row),review=valid.filter(r=>r.zone_status==='UNKNOWN'||!r.customer||!r.details.hts||!r.details.origin||!r.details.manufacturer_id||(!('unit_value'in r.details)&&!('line_value'in r.details)&&!r.details.value_reference)).length;
  if(review)warnings.push(review+' line(s) are missing common customs or customer information. They can be recorded now and reviewed later.');
  if(defaults.autoLine&&rows.some(x=>x.row.source_line.startsWith('ROW-')))warnings.push('Generated line IDs depend on row order. Reimport the original order or use stable source line IDs.');
- return {rows:valid,errors,warnings,admissions:new Set(valid.map(r=>r.admission_number)).size};
+ return {rows:valid,entries:rows,errors,warnings,admissions:new Set(valid.map(r=>r.admission_number)).size};
 }
 export const REPORT_FIELDS=['admission_number','source_line','admission_date','customer','zone_site','zone_status','part_number','description','quantity','uom','opening','receipts','removals','adjustment_plus','adjustment_minus','closing','last_count_date','last_count_quantity','count_variance','needs_review','lot_number','uin','hts','origin','manufacturer_id','unit_value','line_value','currency','value_reference','invoice','po','inbond','entry_number','bill_number','source_reference','cbp_reference','ptt','warehouse_receipt','history_ref','hts_description','manufacturer_name','manufacturer_address','so','unit_weight','weight_uom','weight_type','tally_in_reference','serial_number','package_type','document_line','notes','source_file','custom'];
 export const flatBook=r=>({...r.details,...r,custom:r.details?.custom||{}});
