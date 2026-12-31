@@ -1,0 +1,31 @@
+begin;
+select set_config('request.jwt.claim.sub',user_id::text,true),set_config('nodara.test_org',organization_id::text,true) from public.organization_members limit 1;
+set local role authenticated;
+do $$
+declare o uuid:=current_setting('nodara.test_org')::uuid; a text:='QA-IB-'||upper(gen_random_uuid()::text); b uuid; c uuid; d uuid; page jsonb; day date:=(now() at time zone 'America/New_York')::date; prior timestamptz;
+begin
+ perform public.nodara_ftz_book_import(o,jsonb_build_array(jsonb_build_object('admission_number',a,'source_line','001','admission_date',day,'zone_status','PF','part_number','QA','description','QA','quantity',10,'uom','EA','details','{}'::jsonb)),'rollback-only');
+ c:=public.nodara_ftz_book_open_case(o,a,null);
+ insert into public.ftz_book_inbonds(organization_id,inbond_number,entry_type,filed_on,deadline_date,deadline_basis,follow_up_on) values(o,a,'IT',day-20,day-1,'Verified test basis',day) returning id,updated_at into b,prior;
+ insert into public.ftz_book_inbond_cases(organization_id,inbond_id,case_id) values(o,b,c);
+ page:=public.nodara_ftz_book_inbonds_page(o,c,a,'attention',0,50);
+ if (page->>'total')::int<>1 or page->'rows'->0->>'risk'<>'overdue' or page->'rows'->0->'cases'->0->>'admission_number'<>a then raise exception 'Deadline or case association incorrect: %',page;end if;
+ begin update public.ftz_book_inbonds set closed_on=day where id=b;raise exception 'Closure without evidence accepted';exception when check_violation then null;end;
+ update public.ftz_book_inbonds set closed_on=day,closure_evidence='External confirmation' where id=b and updated_at=prior;
+ page:=public.nodara_ftz_book_inbonds_page(o,c,a,'attention',0,50);
+ if page->'rows'->0->>'risk'<>'overdue' then raise exception 'Closure silently resolved overdue deadline';end if;
+ update public.ftz_book_inbonds set deadline_satisfied_on=day,deadline_evidence='Reviewed admission reference' where id=b;
+ page:=public.nodara_ftz_book_inbonds_page(o,c,a,'closed',0,50);
+ if page->'rows'->0->>'risk'<>'closed' then raise exception 'Resolved record not closed';end if;
+ if (select count(*) from public.ftz_book_inbond_history where inbond_id=b)<>2 then raise exception 'Audit history missing';end if;
+ update public.ftz_book_inbonds set archived_at=now(),archive_reason='QA' where id=b;
+ if (public.nodara_ftz_book_inbonds_page(o,c,a,'removed',0,50)->>'total')::int<>1 then raise exception 'Archive missing';end if;
+ update public.ftz_book_inbonds set archived_at=null,archive_reason='QA restore' where id=b;
+ if (public.nodara_ftz_book_inbonds_page(o,c,a,'closed',0,50)->>'total')::int<>1 then raise exception 'Restore failed';end if;
+ begin insert into public.ftz_book_inbonds(organization_id,inbond_number) values(o,a);raise exception 'Duplicate number accepted';exception when unique_violation then null;end;
+ begin insert into public.ftz_book_inbonds(organization_id,inbond_number) values(gen_random_uuid(),a);raise exception 'Tenant boundary failed';exception when insufficient_privilege then null;end;
+ begin delete from public.ftz_book_inbonds where id=b;raise exception 'Unauthorized delete accepted';exception when insufficient_privilege then null;end;
+ if (select quantity from public.ftz_book_lines where organization_id=o and admission_number=a)<>10 then raise exception 'Inventory changed unexpectedly';end if;
+end $$;
+rollback;
+select 'PASS: deadline/closure separation, case link, evidence, audit, archive/restore, tenant access, no inventory effects; rolled back' as result;
