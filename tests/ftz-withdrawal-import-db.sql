@@ -1,0 +1,60 @@
+begin;
+select set_config('request.jwt.claim.sub',user_id::text,true),set_config('nodara.test_org',organization_id::text,true) from public.organization_members limit 1;
+set local role authenticated;
+do $$
+declare o uuid:=current_setting('nodara.test_org')::uuid; a text:='QA-WITHDRAW-'||gen_random_uuid(); w text:='QA-WD-'||gen_random_uuid(); day date:=(now() at time zone 'America/New_York')::date-10;
+ b jsonb; r jsonb; r2 jsonb; res jsonb; l1 uuid; l2 uuid; op uuid; event_count int;
+begin
+ b:=jsonb_build_object('admission_number',a,'admission_date',day,'source_line','001','zone_status','PF','part_number','00123','description','QA','quantity','100','uom','EA','details',jsonb_build_object('uin','0001'));
+ perform public.nodara_ftz_book_import(o,jsonb_build_array(b,b||'{"source_line":"002","details":{"uin":"0002"}}'::jsonb),'rollback-only');
+ select id into l1 from public.ftz_book_lines where organization_id=o and admission_number=a and source_line='001';
+ select id into l2 from public.ftz_book_lines where organization_id=o and admission_number=a and source_line='002';
+ r:=jsonb_build_object('operation_number',w,'operation_date',day+2,'admission_number',a,'part_number','00123','source_line','001','quantity','20','uom','EA','reference','7512-QA','destination','QA','line_notes','row one','matched_line_id',l1);
+ r2:=r||jsonb_build_object('source_line','002','quantity','30','matched_line_id',l2,'line_notes','row two');
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r,r2));
+ if res->>'new'<>'2' or res->>'transactions'<>'1' or res->'rows'->0->>'projected_balance'<>'80' then raise exception 'Expected new preview, got %',res;end if;
+ if exists(select 1 from public.ftz_book_operations where organization_id=o and operation_number=w) then raise exception 'Preview wrote records';end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r-'source_line'-'matched_line_id'));
+ if res->>'problems'<>'1' or jsonb_array_length(res->'rows'->0->'options')<>2 then raise exception 'Ambiguous match not detected %',res;end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array((r-'source_line'-'matched_line_id')||'{"uin":"0001"}'));
+ if res->>'new'<>'1' or res->'rows'->0->>'line_id'<>l1::text then raise exception 'Unique UIN not matched %',res;end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r||'{"uom":"KG"}'));
+ if res->>'problems'<>'1' then raise exception 'Wrong UOM accepted';end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r||jsonb_build_object('matched_line_id',l2)));
+ if res->>'problems'<>'1' then raise exception 'Changed match accepted';end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r,r));
+ if res->>'problems'<>'2' then raise exception 'Duplicate transaction line accepted';end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r,r2||'{"reference":"different"}'));
+ if res->>'problems'<>'2' then raise exception 'Header mismatch accepted';end if;
+ res:=public.nodara_ftz_book_import_withdrawals(o,jsonb_build_array(r,r2),'qa-withdrawals.xlsx');
+ if res->>'transactions'<>'1' or res->>'added'<>'2' then raise exception 'Import incorrect %',res;end if;
+ select id into op from public.ftz_book_operations where organization_id=o and operation_number=w and source_file='qa-withdrawals.xlsx';
+ if op is null or (select count(*) from public.ftz_book_operation_lines where operation_id=op and ledger_event_id is not null)<>2 then raise exception 'Missing provenance or linked ledger events';end if;
+ res:=public.nodara_ftz_book_import_withdrawals(o,jsonb_build_array(r,r2),'qa-retry.xlsx');
+ if res->>'skipped'<>'2' or res->>'added'<>'0' then raise exception 'Full re-import duplicates %',res;end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r));
+ if res->>'problems'<>'1' then raise exception 'Partial re-import accepted';end if;
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r||'{"quantity":"21"}',r2));
+ if res->>'problems'<>'2' then raise exception 'Existing transaction conflict accepted';end if;
+ -- A later adjustment makes the present balance positive, but the backdated withdrawal is still impossible.
+ insert into public.ftz_book_events(organization_id,line_id,event_date,kind,quantity,reference,notes) values(o,l1,day+5,'ADJUST_IN',50,'QA-ADJUST','QA rollback');
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r||jsonb_build_object('operation_number',w||'-BACK','operation_date',day+1,'quantity','90')));
+ if res->'rows'->0->>'status'<>'BALANCE_CONFLICT' or res->'rows'->0->>'projected_balance'<>'40' then raise exception 'Backdated balance check failed %',res;end if;
+ -- Two new withdrawals individually fit, but together do not; batch must be all-or-nothing.
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r||jsonb_build_object('operation_number',w||'-B1','quantity','70'),r||jsonb_build_object('operation_number',w||'-B2','quantity','20')));
+ if res->>'problems'<>'2' then raise exception 'Cumulative excess not detected %',res;end if;
+ begin
+  perform public.nodara_ftz_book_import_withdrawals(o,jsonb_build_array(r||jsonb_build_object('operation_number',w||'-OK','quantity','1'),r||jsonb_build_object('operation_number',w||'-BAD','quantity','999')),'rollback');
+  raise exception 'Invalid batch posted';
+ exception when raise_exception then if sqlerrm<>'Withdrawal import no longer passes review; recheck matches and balances' then raise;end if;end;
+ if exists(select 1 from public.ftz_book_operations where organization_id=o and operation_number in (w||'-OK',w||'-BAD')) then raise exception 'Partial import escaped rollback';end if;
+ select count(*) into event_count from public.ftz_book_events where organization_id=o and line_id in(l1,l2) and kind='OUT';
+ if event_count<>2 then raise exception 'Duplicate or unexpected ledger events';end if;
+ insert into public.ftz_book_events(organization_id,line_id,event_date,kind,quantity,reference) values(o,l2,day+3,'OUT',1,'Withdrawal '||w||'-LEGACY');
+ res:=public.nodara_ftz_book_withdrawal_preview(o,jsonb_build_array(r2||jsonb_build_object('operation_number',w||'-LEGACY')));
+ if res->>'problems'<>'1' then raise exception 'Legacy ledger reference not detected';end if;
+ begin perform public.nodara_ftz_book_withdrawal_preview(gen_random_uuid(),jsonb_build_array(r));raise exception 'Cross-tenant preview accepted';exception when raise_exception then if sqlerrm<>'Workspace access denied' then raise;end if;end;
+ begin perform public.nodara_ftz_book_import_withdrawals(gen_random_uuid(),jsonb_build_array(r),'');raise exception 'Cross-tenant import accepted';exception when raise_exception then if sqlerrm<>'Workspace access denied' then raise;end if;end;
+end $$;
+rollback;
+select 'PASS: exact and ambiguous matching, UIN, UOM, duplicates, complete re-import, historical and cumulative balances, atomicity, provenance, legacy reference and tenant isolation; rolled back' result;
