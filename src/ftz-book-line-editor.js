@@ -50,8 +50,15 @@ export function mountQuickRows(host,{org,h,title,initial=[],next=1,editing=false
   for(const e of el.querySelectorAll('.fb-line-top [data-field]'))e.oninput=()=>{change(r,e.dataset.field,e.value);if(e.dataset.field==='part_number'){++r.lookupToken;clearTimeout(r.timer);r.timer=setTimeout(()=>lookup(r,e.value.trim()),260)}};
   if(!editing)catalog?.picker(el.querySelector('[data-field="uom"]'),'FTZ_UOM');
   const part=el.querySelector('[data-field="part_number"]');part.onfocus=()=>{if(part.value.trim().length>=2)lookup(r,part.value.trim())};part.addEventListener('keydown',e=>{if(e.key==='Escape'){el.querySelector('[data-catalog-results]').hidden=true;e.stopPropagation()}if(e.key==='Enter'){e.preventDefault();el.querySelector('[data-catalog-results]').hidden=true;el.querySelector('[data-field="quantity"]').focus()}});
+  // Keyboard-first receiving: Enter advances description → quantity → UOM → next line.
+  if(!editing){
+   const desc=el.querySelector('[data-field="description"]'),qty=el.querySelector('[data-field="quantity"]'),unit=el.querySelector('[data-field="uom"]');
+   desc.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();qty.focus()}});
+   qty.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unit.focus()}});
+   unit.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!clean(r.values.quantity)||!(Number(r.values.quantity)>0)){qty.focus();return}const all=[...rows.keys()],nextEl=all[all.indexOf(el)+1]||add({uom:clean(r.values.uom)||'EA'});nextEl.querySelector('[data-field="part_number"]')?.focus()}});
+  }
   el.querySelector('[data-more]').onclick=()=>{const area=el.querySelector('[data-line-details]'),open=area.hidden;area.hidden=!open;el.querySelector('[data-more]').setAttribute('aria-expanded',String(open))};
-  el.querySelector('[data-dupe]')?.addEventListener('click',()=>{const copy={...r.values};delete copy.source_line;add(copy)});el.querySelector('[data-rm]')?.addEventListener('click',()=>{if(rows.size<=1){alert('Keep at least one merchandise line.');return}rows.delete(el);el.remove()});
+  el.querySelector('[data-dupe]')?.addEventListener('click',()=>{const copy={...r.values};for(const k of ['source_line','uin','serial_number','document_line'])delete copy[k];add(copy).querySelector('[data-field="quantity"]')?.focus()});el.querySelector('[data-rm]')?.addEventListener('click',()=>{if(rows.size<=1){alert('Keep at least one merchandise line.');return}rows.delete(el);el.remove()});
   return el
  }
  if(!editing){const datalist=document.createElement('datalist');datalist.id='fb-uom-list';datalist.innerHTML=['EA','PCS','CTN','BOX','PLT','KG','LB','SET','M','L','M2','M3'].map(x=>'<option value="'+x+'">').join('');host.before(datalist)}
